@@ -705,6 +705,15 @@ button:active{transform:scale(0.98);}
   min-height:72px;font-family:var(--mono);font-size:10px;letter-spacing:.04em;
   text-transform:uppercase;color:var(--muted);background:var(--bg3);}
 .photo-cell-unviewable::after{content:'Not viewable here';}
+/* P7. A photo whose link failed, while fresh links are fetched; and one that still could not be loaded. */
+.photo-cell-refreshing{display:flex;align-items:center;justify-content:center;
+  min-height:72px;font-family:var(--mono);font-size:10px;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--muted);background:var(--bg3);}
+.photo-cell-refreshing::after{content:'Refreshing';}
+.photo-cell-failed{display:flex;align-items:center;justify-content:center;
+  min-height:72px;font-family:var(--mono);font-size:10px;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--muted);background:var(--bg3);}
+.photo-cell-failed::after{content:'Could not load';}
 .photo-cell:active,
 .photo-group-head:active,
 .care-pause-banner:active,
@@ -1506,8 +1515,8 @@ let famCustomTo = '';
    globals rather than beside the first caller, because five functions above and
    below use them and a const below its consumer is a temporal dead zone.
 
-   Reads pinVal first, then sessionStorage, so a reload that restored the PIN
-   into storage but not yet into the global still works. */
+   P7 (BUILD_PLAN 2.14): the PIN is held in pinVal for this page only and sent in the
+   x-family-pin header (famGet); it is never stored, so a reload asks for it again. */
 const MONTH_NAMES = ['January','February','March','April','May','June',
   'July','August','September','October','November','December'];
 function fmtMonth(m) {
@@ -1522,7 +1531,8 @@ function fmtMonth(m) {
 
    The bucket is private on purpose. These are photographs taken inside a
    client's home, and a permanent public object URL would be readable by anyone
-   who ever saw the link. The route checks the PIN and confirms the photo
+   who ever saw the link. The route checks the signed link it listed with the
+   photo (S6, P7) and confirms the photo
    belongs to this client before signing it for 300 seconds. */
 function famPhotoPath(u) {
   if (!u) return '';
@@ -1532,22 +1542,30 @@ function famPhotoPath(u) {
   return i >= 0 ? s.slice(i + marker.length) : s;
 }
 
-function famPhotoUrl(u) {
-  const p = famPhotoPath(u);
-  if (!p) return '';
-  const s = slug || clientSlug || '';
-  return `${R}/family/visit-photo/${encodeURIComponent(s)}?pin=${encodeURIComponent(famPin())}&path=${encodeURIComponent(p)}`;
+// P7 (BUILD_PLAN 2.14). A photo opens through the link the server signed for it when it
+// listed the visits (S6): this family, this agency, this photo, for 10 to 15 minutes. An
+// <img src> cannot send a header, so before S6 the PIN rode in the address, where browser
+// history, proxies and Railway's request log kept it. With no link there is no photo, never
+// a PIN in an address.
+function famPhotoUrl(link) {
+  return (typeof link === 'string' && link.indexOf('/family/visit-photo/') === 0 && /^[A-Za-z0-9%\/._~?&=+-]+$/.test(link) && /[?&]ml=[0-9a-f]{64}(&|$)/.test(link)) ? R + link : '';
 }
 
+// P7. The PIN lives in memory for this page only. It is never stored, so a reload asks for
+// it again (BUILD_PLAN 2.14: the stored PIN follows P6's rule).
 function famPin() {
-  const s = slug || clientSlug || '';
-  try { return pinVal || sessionStorage.getItem('family_pin_' + s) || ''; }
-  catch (e) { return pinVal || ''; }
+  return pinVal || '';
 }
 
-/* Appends the pin as a query param. GET routes cannot carry a body, and the SSE
-   call in this file already uses this exact shape, so this is consistent with
-   what the portal does today rather than a new convention. */
+// P7 (BUILD_PLAN 2.14). THE PIN TRAVELS IN A HEADER, NEVER IN AN ADDRESS. The server has read
+// x-family-pin first since S3a (4.111); every GET this page makes sends it there. POST bodies
+// are not addresses and still carry it, as before.
+function famHeaders(extra) { return Object.assign({ 'x-family-pin': famPin() }, extra || {}); }
+function famGet(url, opts) { return fetch(url, Object.assign({ headers: famHeaders() }, opts || {})); }
+// P7. Bumped by signOut: an answer that arrives after a sign out is dropped, never written.
+let _famSession = 0;
+
+/* P7. famUrl builds an API address and nothing else: the PIN goes in famGet's header. */
 // VE2. showToast was CALLED NINE TIMES IN THIS FILE AND NEVER DEFINED.
 //
 // It is absent from the deployed version too, so this has been live for some
@@ -1589,7 +1607,7 @@ function showToast(msg, kind) {
 }
 
 function famUrl(path) {
-  return `${R}${path}${path.includes('?') ? '&' : '?'}pin=${encodeURIComponent(famPin())}`;
+  return `${R}${path}`;
 }
 
 /* A 401 means the PIN is wrong or the session is stale. signOut() already
@@ -1607,13 +1625,15 @@ slug = params.get('c') || params.get('slug') || ''; clientSlug = slug;
 
 // ── PIN LOGIC ──
 function pinPress(d) {
-  if (pinVal.length >= 4) return;
+  if (_famChecking || pinVal.length >= 4) return;
   pinVal += d;
   updateDots();
-  if (pinVal.length === 4) setTimeout(verifyPin, 200);
+  // P7. The check begins with the fourth digit, so delete waits from that moment, not 200 ms later.
+  if (pinVal.length === 4) { _famChecking = true; setTimeout(verifyPin, 200); }
 }
 
 function pinDel() {
+  if (_famChecking) return;
   pinVal = pinVal.slice(0, -1);
   updateDots();
 }
@@ -1646,33 +1666,59 @@ function updateDots() {
   }
 }
 
+// P7 (BUILD_PLAN 2.14). The answer is read, never guessed. 200 with success opens the
+// portal; 401 is a wrong code; 429 is too many tries, in the server's own words; anything
+// else, or no answer within 12 seconds, leaves the gate up and says so. Before, every one of
+// those read "Wrong code", so a family locked out for 15 minutes kept typing the right code.
+// One check at a time: from the fourth digit to the answer, the keypad and delete wait
+// (pinPress sets the flag). The PIN is kept in memory only.
+let _famChecking = false;
+let _famMsgTimer = null;
+function famGateMsg(text, ms) {
+  const el = document.getElementById('pinError');
+  if (!el) return;
+  clearTimeout(_famMsgTimer);
+  el.textContent = text;
+  el.classList.add('show');
+  _famMsgTimer = setTimeout(() => { el.classList.remove('show'); el.textContent = 'Wrong code. Try again.'; }, ms || 2500);
+}
+
 async function verifyPin() {
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 12000);
+  let r = null, d = null;
   try {
-    const r = await fetch(`${R}/family/verify-pin`, {
+    r = await fetch(`${R}/family/verify-pin`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ slug, pin: pinVal })
+      body: JSON.stringify({ slug, pin: pinVal }),
+      signal: ac.signal
     });
-    const d = await r.json();
-    if (d.success) {
-      try { sessionStorage.setItem('family_pin_' + slug, pinVal); } catch(e) {}
-      // C1: Store supabase config from server response
-      if (d.supabase) { SUPA_URL = d.supabase.url || ''; SUPA_ANON = d.supabase.anon_key || ''; }
-      document.getElementById('gate').classList.add('hide');
-      document.getElementById('app').classList.add('show');
-      document.getElementById('tbName').textContent = d.client.first_name + ' ' + d.client.last_name;
-      loadPortal();
-      setTimeout(requestPushPermission, 2000);
-    } else {
-      showPinError();
-    }
+    d = await r.json().catch(() => null);
   } catch (e) {
-    showPinError();
+    r = null;
+  } finally {
+    clearTimeout(timer);
+    _famChecking = false;
   }
+  if (r && r.status === 200 && d && d.success === true && d.client) {
+    // C1: Store supabase config from server response
+    if (d.supabase) { SUPA_URL = d.supabase.url || ''; SUPA_ANON = d.supabase.anon_key || ''; }
+    document.getElementById('gate').classList.add('hide');
+    document.getElementById('app').classList.add('show');
+    document.getElementById('tbName').textContent = d.client.first_name + ' ' + d.client.last_name;
+    loadPortal();
+    setTimeout(requestPushPermission, 2000);
+    return;
+  }
+  if (r && r.status === 401) { showPinError(); return; }
+  showPinError();
+  if (r && r.status === 429) famGateMsg((d && typeof d.error === 'string' && d.error) || 'Too many tries. Wait 15 minutes and try again.', 6000);
+  else if (navigator.onLine === false) famGateMsg('No connection. Try again when you are online.', 4000);
+  else famGateMsg('Could not check your code. Try again.', 4000);
 }
 
 function showPinError() {
-  document.getElementById('pinError').classList.add('show');
+  famGateMsg('Wrong code. Try again.', 2500);
   const card = document.getElementById('gateCard');
   if ('vibrate' in navigator) { try { navigator.vibrate([40,60,40]); } catch {} }
   card.classList.remove('shake');
@@ -1681,10 +1727,13 @@ function showPinError() {
   setTimeout(() => card.classList.remove('shake'), 400);
   pinVal = '';
   updateDots();
-  setTimeout(() => document.getElementById('pinError').classList.remove('show'), 2500);
 }
 
 function signOut() {
+  // P7. A refresh still in flight answers into nothing, and an open photo goes with the PIN.
+  _famSession++;
+  famPhotosReset();
+  try { const lb = document.getElementById('fam-lightbox'); if (lb) lb.remove(); } catch (e) {}
   try { sessionStorage.removeItem('family_pin_' + slug); } catch(e) {}
   // B55. The cache holds care information: visits, vitals, incidents. Signing
   // out must leave nothing behind for the next person to hold this phone, so
@@ -1709,7 +1758,7 @@ async function downloadInvoice(invoiceId, btn) {
   const original = btn ? btn.textContent : '';
   if (btn) { btn.textContent = 'Opening'; btn.disabled = true; }
   try {
-    const r = await fetch(famUrl(`/family/invoice/${clientSlug || slug}/${invoiceId}/download`));
+    const r = await famGet(famUrl(`/family/invoice/${clientSlug || slug}/${invoiceId}/download`));
     const d = await r.json().catch(() => ({}));
     if (r.ok && d.success && d.url) {
       window.open(d.url, '_blank');
@@ -1737,7 +1786,7 @@ async function loadETABanner() {
     const etaText = document.getElementById('eta-text');
     const etaTime = document.getElementById('eta-time');
     if (!banner) return;
-    const r = await fetch(famUrl(`/family/portal/${clientSlug}`));
+    const r = await famGet(famUrl(`/family/portal/${clientSlug}`));
     if (famHandle401(r)) return;
     if (!r.ok) return;
     const d = await r.json();
@@ -1949,7 +1998,7 @@ async function loadAccessLog() {
   const el = document.getElementById('access-log-list');
   if (!el) return;
   try {
-    const r = await fetch(`${R}/family/access-log/${slug}?pin=${encodeURIComponent(pinVal)}`);
+    const r = await famGet(famUrl(`/family/access-log/${slug}`));
     const d = await r.json();
     if (!d.success || !d.entries?.length) {
       el.innerHTML = '<div style="font-size:13px;color:var(--muted);padding:16px 0;text-align:center;font-family:var(--mono);">No access events recorded yet</div>';
@@ -1995,7 +2044,7 @@ async function loadPortal() {
     // B59. Retried on network failure and 5xx. This is the one request that
     // gates everything the family can see, so a single dropped packet used to
     // mean a dead end screen.
-    const r = await famFetchRetry(famUrl(`/family/portal/${slug}`));
+    const r = await famFetchRetry(famUrl(`/family/portal/${slug}`), { headers: famHeaders() });
     if (famHandle401(r)) return;
     portalData = await r.json();
     // B55. Cache the live payload for the next open. Saved AFTER the response
@@ -2027,7 +2076,6 @@ async function loadPortal() {
       }
     }
     renderAll();
-    if (!window._sseConnected) { window._sseConnected = true; connectArrivalSSE(); }
   } catch (e) {
     // B54. The error path still replaces the whole area on purpose: there is
     // no portalData, so no tab can be built and there is nothing to preserve.
@@ -2115,7 +2163,7 @@ function applyFamCustomRange() {
 window._famDocs = null;
 async function loadFamilyDocs() {
   try {
-    const r = await fetch(famUrl(`/family/documents/${clientSlug || slug}`));
+    const r = await famGet(famUrl(`/family/documents/${clientSlug || slug}`));
     if (!r.ok) { window._famDocs = null; return; }
     const d = await r.json();
     window._famDocs = Array.isArray(d.documents) ? d.documents : null;
@@ -2139,7 +2187,7 @@ async function loadFamilyDocs() {
 // public link for a document carrying a name, address and date of birth.
 async function openAgreementPdf(id) {
   try {
-    const r = await fetch(famUrl(`/family/document-pdf/${clientSlug || slug}/${id}`));
+    const r = await famGet(famUrl(`/family/document-pdf/${clientSlug || slug}/${id}`));
     const d = await r.json();
     if (d && d.url) { window.open(d.url, '_blank'); return; }
     alert(d && d.error ? d.error : 'The document is not available right now. Please call the office.');
@@ -2784,11 +2832,15 @@ function showTab(tab) {
     })() : '';
 
     // Photo gallery, grouped by visit, collapsible, with lightbox
-    const photoVisits = all.filter(v => Array.isArray(v.task_photos) && v.task_photos.length);
-    const totalPhotos = photoVisits.reduce((n,v)=>n+v.task_photos.length,0);
+    // P7. A photo is shown through its signed link (task_photo_links, at the same index as
+    // task_photos). An entry with no link is not shown and not counted.
+    const famLinks = v => (Array.isArray(v.task_photos) ? v.task_photos : []).map((u, i) => (u ? famPhotoUrl((Array.isArray(v.task_photo_links) ? v.task_photo_links : [])[i]) : '')).filter(Boolean);
+    const photoVisits = all.filter(v => famLinks(v).length);
+    const totalPhotos = photoVisits.reduce((n,v)=>n+famLinks(v).length,0);
     const photoGallery = photoVisits.length ? `<div class="section" id="visit-photos-section"><div class="section-title" id="visit-photos-title">Visit Photos · ${totalPhotos}</div><div class="photo-groups">${photoVisits.map((v,gi)=>{
       const d = fmtDate ? fmtDate(v.visit_date) : v.visit_date;
-      const n = v.task_photos.length;
+      const pics = famLinks(v);
+      const n = pics.length;
       return `<div class="photo-group">
         <button class="photo-group-head" onclick="togglePhotoGroup(${gi})" aria-expanded="${gi===0?'true':'false'}">
           <span class="pg-date">${d}</span>
@@ -2796,7 +2848,7 @@ function showTab(tab) {
           <span class="pg-chev" id="pg-chev-${gi}">${gi===0?'&#9650;':'&#9660;'}</span>
         </button>
         <div class="photo-group-body${gi===0?' open':''}" id="pg-body-${gi}">
-          <div class="photo-grid">${v.task_photos.map(url=>`<button class="photo-cell" onclick="famLightbox('${famPhotoUrl(url)}')"><img src="${famPhotoUrl(url)}" alt="Visit photo from ${d}" loading="lazy" onerror="famDropPhoto(this)" onload="if(!this.naturalWidth)famDropPhoto(this)"></button>`).join('')}</div>
+          <div class="photo-grid">${pics.map(src=>`<button class="photo-cell" onclick="famLightbox(this.querySelector('img').getAttribute('src'))"><img src="${src}" alt="Visit photo from ${d}" loading="lazy" onerror="famDropPhoto(this)" onload="if(!this.naturalWidth)famDropPhoto(this)"></button>`).join('')}</div>
         </div>
       </div>`;
     }).join('')}</div></div>` : '';
@@ -3334,13 +3386,30 @@ function famDropPhoto(img) {
   // because the honest statement is "this exists and you cannot see it here",
   // not silence.
   const src = String((img && img.getAttribute && img.getAttribute('src')) || '');
-  if (/\.(heic|heif|tif|tiff)(\?|$)/i.test(src)) {
+  // P7. A signed link that fails is not proof the photo is gone: it may have expired on a page
+  // left open, or the network dropped. The first failure of a photo fetches fresh links and
+  // loads it again in place; only a photo that fails again within two minutes is treated as
+  // the old code treated every failure. No clock is compared with the server's.
+  const _path = famLinkPath(src);
+  if (_path && !(Date.now() - (_famPhotoTried.get(_path) || -1e15) < 120000)) {
+    _famPhotoTried.set(_path, Date.now());
+    cell.classList.add('photo-cell-refreshing');
+    cell.setAttribute('title', 'Refreshing this photo');
+    if (img.style) img.style.display = 'none';
+    famRefreshPhotos();
+    return;
+  }
+  // The file name is read from the link's path, not its end: a signed link ends in its signature.
+  const _name = _path || src;
+  if (/\.(heic|heif|tif|tiff)(\?|$)/i.test(_name)) {
     cell.classList.add('photo-cell-unviewable');
     cell.setAttribute('title', 'This photo cannot be displayed in this browser');
     if (img.style) img.style.display = 'none';
     return;
   }
 
+  // P7. Offline, a second failure is not proof the photo is empty either.
+  if (navigator.onLine === false) { cell.classList.add('photo-cell-failed'); cell.setAttribute('title', 'This photo could not be loaded'); if (img.style) img.style.display = 'none'; return; }
   const grid = cell.parentElement;
   cell.remove();
   if (!grid) return;
@@ -3358,6 +3427,77 @@ function famDropPhoto(img) {
   const count = group.querySelector('.pg-count');
   if (count) count.textContent = left + ' photo' + (left > 1 ? 's' : '');
   famRecountPhotoSection();
+}
+
+// P7. FRESH LINKS FOR PHOTOS THAT FAILED. One fetch of the visits at a time and at most one a
+// minute after a success; a failed fetch is tried again after 10 and 20 seconds, then the photo
+// says it could not be loaded. Links are swapped in place, so an open group stays open and
+// nothing typed in another tab is lost.
+let _famPhotoTried = new Map(), _famPhotoRefreshAt = 0, _famPhotoTimer = null, _famPhotoBusy = false, _famPhotoFails = 0;
+function famLinkPath(src) {
+  const m = /[?&]path=([^&]*)/.exec(String(src || ''));
+  if (!m) return '';
+  try { return decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch (e) { return ''; }
+}
+function famPhotosReset() {
+  clearTimeout(_famPhotoTimer); _famPhotoTimer = null; _famPhotoTried = new Map(); _famPhotoFails = 0;
+  _famPhotoBusy = false; _famPhotoRefreshAt = 0;
+}
+function famRefreshPhotos(delay) {
+  if (!slug || _famPhotoTimer || _famPhotoBusy) return;
+  const wait = delay != null ? delay : Math.max(0, _famPhotoRefreshAt + 60000 - Date.now());
+  _famPhotoTimer = setTimeout(famRefreshPhotosNow, wait);
+}
+async function famRefreshPhotosNow() {
+  _famPhotoTimer = null;
+  const session = _famSession;
+  if (!pinVal) return;
+  // One fetch at a time: a photo that fails while it is out is answered by the same swap.
+  _famPhotoBusy = true;
+  const ac = new AbortController(), timer = setTimeout(() => ac.abort(), 15000);
+  let d = null;
+  try {
+    const res = await famGet(famUrl(`/family/portal/${slug}`), { signal: ac.signal });
+    if (session === _famSession && !famHandle401(res)) d = await res.json().catch(() => null);
+  } catch (e) {} finally { clearTimeout(timer); }
+  // A sign out reset this session's state; a fetch from before it changes nothing now.
+  if (session !== _famSession) return;
+  _famPhotoBusy = false;
+  if (!d || !d.success) {
+    _famPhotoFails++;
+    if (_famPhotoFails < 3) { famRefreshPhotos(10000 * _famPhotoFails); return; }
+    _famPhotoFails = 0;
+    document.querySelectorAll('.photo-cell-refreshing').forEach(c => { c.classList.remove('photo-cell-refreshing'); c.classList.add('photo-cell-failed'); c.setAttribute('title', 'This photo could not be loaded'); });
+    return;
+  }
+  _famPhotoFails = 0;
+  _famPhotoRefreshAt = Date.now();
+  portalData = d;
+  saveFamilyCache(d);
+  famSwapPhotoLinks(d);
+}
+// Each photo on screen gets its fresh link. One that was waiting, or could not be loaded, loads
+// again even when its link
+// is unchanged (a link keeps its address for its 5 minute window); one with no link now goes
+// the old way.
+function famSwapPhotoLinks(d) {
+  const fresh = {};
+  (d.visits || []).forEach(v => {
+    const ls = Array.isArray(v.task_photo_links) ? v.task_photo_links : [];
+    (Array.isArray(v.task_photos) ? v.task_photos : []).forEach((u, i) => { const l = u ? famPhotoUrl(ls[i]) : ''; if (l) fresh[famPhotoPath(u)] = l; });
+  });
+  document.querySelectorAll('#visit-photos-section .photo-cell img').forEach(img => {
+    const cell = img.closest('.photo-cell');
+    if (!cell || cell.classList.contains('photo-cell-unviewable')) return;
+    const was = img.getAttribute('src') || '', now = fresh[famLinkPath(was)];
+    const waiting = cell.classList.contains('photo-cell-refreshing') || cell.classList.contains('photo-cell-failed');
+    if (!now) { if (waiting) { cell.classList.remove('photo-cell-refreshing', 'photo-cell-failed'); cell.removeAttribute('title'); famDropPhoto(img); } return; }
+    if (now === was && !waiting) return;
+    cell.classList.remove('photo-cell-refreshing', 'photo-cell-failed');
+    cell.removeAttribute('title');
+    if (img.style) img.style.display = '';
+    img.setAttribute('src', now === was ? now + '&r=' + Date.now() : now);
+  });
 }
 
 // THE SECTION HEADER HAS TO FOLLOW TOO.
@@ -3401,8 +3541,24 @@ function famLightbox(url){
     lb.onclick = closeLightbox;
     document.body.appendChild(lb);
   }
-  lb.innerHTML = '<img src="'+url+'" alt="Visit photo"><button class="lb-close" aria-label="Close" onclick="closeLightbox()">&#10005;</button>';
+  // P7. The image is an element with its src set, never text in HTML; one that fails says so.
+  lb.innerHTML = '<button class="lb-close" aria-label="Close" onclick="closeLightbox()">&#10005;</button>';
+  const im = document.createElement('img');
+  im.alt = 'Visit photo';
+  im.onerror = () => famLightboxGone(im);
+  im.src = url;
+  lb.insertBefore(im, lb.firstChild);
   lb.classList.add('open');
+}
+// P7. A photo whose link has expired says so in the lightbox and fetches fresh links, so the
+// next tap opens it.
+function famLightboxGone(img) {
+  const s = document.createElement('div');
+  const heic = /\.(heic|heif|tif|tiff)$/i.test(famLinkPath(img.getAttribute('src')));
+  s.textContent = heic ? 'This photo cannot be shown in this browser.' : 'Photo unavailable. Close this and tap the photo again.';
+  s.style.cssText = 'color:#fff;font-size:14px;padding:24px;text-align:center;';
+  img.replaceWith(s);
+  if (!heic) famRefreshPhotos();
 }
 function closeLightbox(){
   const lb = document.getElementById('fam-lightbox');
@@ -3426,7 +3582,7 @@ async function rateVisit(visitId, slug, rating, btn) {
     const res = await fetch(`${R}/family/rate-visit`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ slug: (slug||clientSlug||''), visit_id: visitId, rating, pin: sessionStorage.getItem('family_pin_' + (slug||clientSlug||'')) || '' })
+      body: JSON.stringify({ slug: (slug||clientSlug||''), visit_id: visitId, rating, pin: famPin() })
     });
     const d = await res.json();
     if (!d.success) throw new Error(d.error || 'Rating failed');
@@ -3560,7 +3716,7 @@ function watchThreadForRead() {
 
 async function loadFamilyMessages() {
   try {
-    const res = await fetch(famUrl(`/family/portal/${slug}`));
+    const res = await famGet(famUrl(`/family/portal/${slug}`));
     if (famHandle401(res)) return;
     const d = await res.json();
     if (d.messages) {
@@ -3657,7 +3813,7 @@ function initRealtime() {
     }, async (payload) => {
       // C1: Visit changed, refresh portal data and show live toast
       try {
-        const res = await fetch(famUrl(`/family/portal/${slug}`));
+        const res = await famGet(famUrl(`/family/portal/${slug}`));
         if (famHandle401(res)) return;
         const d   = await res.json();
         if (d.success) {
@@ -3714,7 +3870,7 @@ function startPollingFallback() {
   _pollTimer = setInterval(async () => {
     try {
       if (!slug || !portalData) return;
-      const res = await fetch(famUrl(`/family/portal/${slug}`));
+      const res = await famGet(famUrl(`/family/portal/${slug}`));
       if (famHandle401(res)) return;
       const d   = await res.json();
       if (d.success) {
@@ -3810,19 +3966,11 @@ if ('serviceWorker' in navigator) {
   navigator.serviceWorker.register('/family-sw.js').catch(() => {});
 }
 
-// Build 12+13, Session restore
+// P7 (BUILD_PLAN 2.14). A reload shows the gate. The portal used to open on a PIN kept in
+// sessionStorage, unchecked; the PIN is no longer kept, and one left by an older version of
+// this page is removed, never used.
 (function() {
-  try {
-    if (!slug) return;
-    const savedPin = sessionStorage.getItem('family_pin_' + slug);
-    if (savedPin) {
-      pinVal = savedPin;
-      document.getElementById('gate').classList.add('hide');
-      document.getElementById('app').classList.add('show');
-      loadPortal();
-      setTimeout(requestPushPermission, 2000);
-    }
-  } catch(e) {}
+  try { if (slug) sessionStorage.removeItem('family_pin_' + slug); } catch(e) {}
 })();
 
 
@@ -3882,7 +4030,7 @@ async function downloadCarePlanPDF() {
   if (!portalData || !clientSlug) return;
   try {
     showToast('Generating PDF...');
-    const res = await fetch(famUrl(`/family/care-plan-pdf/${clientSlug}`));
+    const res = await famGet(famUrl(`/family/care-plan-pdf/${clientSlug}`));
     if (famHandle401(res)) return;
     if (!res.ok) throw new Error('Could not generate PDF');
     const blob = await res.blob();
@@ -3902,7 +4050,7 @@ async function downloadVisitsReport() {
   if (!clientSlug) return;
   try {
     showToast('Generating report...');
-    const res = await fetch(famUrl(`/family/visits-report/${clientSlug}`));
+    const res = await famGet(famUrl(`/family/visits-report/${clientSlug}`));
     if (famHandle401(res)) return;
     if (!res.ok) throw new Error('Could not generate report');
     const blob = await res.blob();
@@ -4417,21 +4565,11 @@ function showArrivalToast(caregiver, timeStr) {
   if (typeof loadPortal === 'function') setTimeout(() => loadPortal(true), 2000);
 }
 
-// ── SSE ARRIVAL WIRING ──
-function connectArrivalSSE() {
-  if (!window.slug || !window.pinVal) return;
-  if (!window.EventSource) return; // fallback, polling already handles updates
-  // Wire arrival events to toast
-  const es = new EventSource(`${R}/family/portal/${window.slug}?pin=${encodeURIComponent(window.pinVal)}&sse=1`);
-  es.addEventListener('arrival', e => {
-    try {
-      const d = JSON.parse(e.data);
-      const timeStr = d.time_in ? new Date('1970-01-01T'+d.time_in).toLocaleTimeString('en-CA',{hour:'2-digit',minute:'2-digit',hour12:false}) : '';
-      showArrivalToast(d.psw_name || 'Your caregiver', timeStr);
-    } catch {}
-  });
-  es.onerror = () => { es.close(); };
-}
+// P7 (BUILD_PLAN 2.14). The arrival stream is removed. The server has no stream at
+// /family/portal (it answers JSON), and the code never ran: it read window.slug and
+// window.pinVal, which a top level let never sets. Had it run, it would have put the PIN in an
+// address. The realtime channel (initRealtime) and its polling fallback are not started anywhere
+// in this page either; P7 does not change that (recorded as its own item).
 
 // ── Leaflet invalidateSize helper ──
 function familyInvalidateMap() {
