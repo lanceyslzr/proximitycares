@@ -4133,6 +4133,33 @@ function hqFetch(url, opts = {}) {
   opts.headers = { ...(opts.headers || {}), 'x-hq-token': token };
   return fetch(url, opts);
 }
+// P8 (OUTSTANDING item 13). A FAILED ANSWER IS NEVER SHOWN AS DATA. With the session expired,
+// /hq/ar answers 401 { error }, and every money screen read that as no invoices: "$0
+// outstanding", "All invoices paid" (measured 2026-09-28, BUILD_PLAN 4.86 A). hqLoad answers
+// { ok, status, d }: ok only for a 2xx whose body does not say success false. On /hq/ar the one
+// source of a 401 is the session guard (requireHQAuth, "HQ session required. Please log in."),
+// so there it means the session has ended. Other /hq routes also answer 401 to a wrong PIN typed
+// into a form, so nothing here treats every 401 as an ended session.
+async function hqLoad(url) {
+  try {
+    const res = await hqFetch(url);
+    const d = await res.json().catch(() => null);
+    return { ok: res.ok && !!d && d.success !== false, status: res.status, d };
+  } catch (e) { return { ok: false, status: 0, d: null }; }
+}
+// What a screen says when it could not load. what is fixed text from this file; retry is the
+// name of the function that drew the screen. A 401 is the ended session; a 403 is a session that
+// belongs to another agency than the page names; for both, signing in again is the way on, and
+// any open sheet is closed first so it cannot stay on top of the next session.
+function hqLoadFailedHtml(r, what, retry) {
+  const ended = !!r && (r.status === 401 || r.status === 403);
+  const msg = ended ? 'Your HQ session has ended, so ' + what + ' cannot be shown. Sign in again.'
+                    : 'Could not load ' + what + '. Nothing is shown rather than a number that may be wrong.';
+  const act = ended ? 'closeAllSheets();hqSessionEnded()' : retry;
+  return '<div class="hq-load-failed" style="font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--amber);padding:12px 0;">' + msg
+    + ' <button type="button" onclick="' + act + '" style="background:none;border:1px solid var(--border2);border-radius:6px;color:var(--text);font:inherit;padding:2px 8px;cursor:pointer;">'
+    + (ended ? 'Sign in' : 'Try again') + '</button></div>';
+}
 // PIN is verified server-side via /hq/auth, not stored client-side
 // PSWS and PSW_EMAILS, previously hardcoded roster, now DB-driven via D.psws
 // getMergedPSWList() uses D.psws as primary source. Empty fallback means
@@ -4308,6 +4335,8 @@ function lk(k) {
           const todayShifts = document.getElementById('today-shifts-list');
           if (todayShifts) todayShifts.innerHTML = '<div style="padding:16px;text-align:center;font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:2px;">LOADING...</div>';
           loadAll();
+          // P8. A session ended from a money screen stopped the poll; signing in starts it again.
+          if (!window._pollInterval) window._pollInterval = setTimeout(_doPoll, 30000);
           showSect('today');
         } else {
           // Wrong PIN, show server error message if available
@@ -4729,6 +4758,23 @@ async function loadClientVitals(clientName) {
   } catch { return []; }
 }
 
+// P8. THE ENDED SESSION, ONE ROUTINE: loadAll's own 401 branch, moved here unchanged so a money
+// screen's "Sign in" does exactly what the overview does: stop polling, forget the token, show
+// the lock screen.
+function hqSessionEnded() {
+  if (window._pollInterval) { clearTimeout(window._pollInterval); window._pollInterval = null; }
+  window._hqToken = null;
+  try { sessionStorage.removeItem('hq_auth'); } catch(e) {}
+  try { sessionStorage.removeItem('hq_token'); } catch(e) {}
+  lockIn = '';
+  for (let i = 0; i < 4; i++) { const d = document.getElementById('d'+i); if(d) d.classList.remove('filled'); }
+  const appEl = document.getElementById('app');
+  const lockEl = document.getElementById('lock');
+  if (appEl) appEl.style.display = 'none';
+  if (lockEl) lockEl.style.display = 'flex';
+  showToast('Session expired, please re-enter your PIN', 'err');
+}
+
 // ── WIRE INTO showSect ──
 const _origShowSect = showSect;
 
@@ -4743,20 +4789,7 @@ async function loadAll(spin=false) {
     const overviewRes = await fetch(`${API}/hq/overview?operator_id=${currentOp}`, { headers: _headers });
 
     // 401 = session expired, show lock screen, stop polling, do not toast
-    if (overviewRes.status === 401) {
-      if (window._pollInterval) { clearTimeout(window._pollInterval); window._pollInterval = null; }
-      window._hqToken = null;
-      try { sessionStorage.removeItem('hq_auth'); } catch(e) {}
-      try { sessionStorage.removeItem('hq_token'); } catch(e) {}
-      lockIn = '';
-      for (let i = 0; i < 4; i++) { const d = document.getElementById('d'+i); if(d) d.classList.remove('filled'); }
-      const appEl = document.getElementById('app');
-      const lockEl = document.getElementById('lock');
-      if (appEl) appEl.style.display = 'none';
-      if (lockEl) lockEl.style.display = 'flex';
-      showToast('Session expired, please re-enter your PIN', 'err');
-      return;
-    }
+    if (overviewRes.status === 401) { hqSessionEnded(); return; }
 
     // 5xx = server error, surface clearly, still recoverable
     if (!overviewRes.ok) {
@@ -4824,6 +4857,7 @@ async function loadAll(spin=false) {
     // ── STEP 3: Render ────────────────────────────────────────────────────────
     window._sentimentData = null;
     window._arData = null;
+    window._clientsLazyAt = 0;
     window._overtimeFlags = null;
     _mergedPSWCache = null;
     window._pswsRendered = false;
@@ -5241,15 +5275,18 @@ function renderClients() {
   const clients = D.clients||[];
   // Fetch sentiment scores lazily if not already loaded
   // Lazy fetch sentiment and AR, batch them, render once when both arrive
-  if (clients.length && (!window._sentimentData || !window._arData)) {
+  // P8. Once per data refresh, then at most once a minute: on any failure this re-rendered and
+  // fetched again at once, without end, for as long as the clients screen was open.
+  if (clients.length && (!window._sentimentData || !window._arData) && Date.now() - (window._clientsLazyAt || 0) > 60000) {
+    window._clientsLazyAt = Date.now();
     const fetches = [];
     if (!window._sentimentData) fetches.push(
       fetch(`${API}/hq/sentiment/${currentOp}`, { headers: { 'x-hq-token': window._hqToken || sessionStorage.getItem('hq_token') || '' } }).then(r=>r.json())
         .then(d=>{ if(d.success) window._sentimentData=d.sentiment; }).catch(()=>{})
     );
     if (!window._arData) fetches.push(
-      fetch(`${API}/hq/ar?operator_id=${currentOp}`, { headers: { 'x-hq-token': window._hqToken || sessionStorage.getItem('hq_token') || '' } }).then(r=>r.json())
-        .then(d=>{ if(d.success) window._arData=d.invoices||[]; }).catch(()=>{})
+      hqLoad(`${API}/hq/ar?operator_id=${currentOp}`)
+        .then(r=>{ if(r.ok) { window._arData=r.d.invoices||[]; window._arFailed=false; } else window._arFailed=true; })
     );
     Promise.all(fetches).then(()=>renderClients()); // single re-render when both done
   }
@@ -5258,7 +5295,9 @@ function renderClients() {
   if (!el.querySelector('.card')) showSkeleton('clients-list', 4, true);
   if(!clients.length) { el.innerHTML='<div class="empty-state"><div class="empty-state-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78L12 21.23l8.84-8.84a5.5 5.5 0 0 0 0-7.78z"/></svg></div><div class="empty-state-title">No active clients</div><div class="empty-state-sub">Onboard your first client to get started.</div></div>'; return; }
   try {
-  el.innerHTML = clients.map(c => {
+  // P8. A missing OVERDUE badge reads as nothing overdue, so a failed load says so above the list.
+  const _arNote = window._arFailed ? '<div class="hq-load-failed" style="font-family:var(--mono);font-size:12px;color:var(--amber);padding:8px 12px;">Overdue status not loaded. It will be tried again.</div>' : '';
+  el.innerHTML = _arNote + clients.map(c => {
     const name = `${c.first_name||''} ${c.last_name||''}`.trim();
     const ini = name.split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
     // Sentiment badge
@@ -10863,15 +10902,17 @@ async function renderRevenue() {
   // D.visits is capped at 500 recent rows, historical data requires a server fetch
   let visits = [];
   try {
-    const revRes = await hqFetch(`${API}/hq/visits?operator_id=${currentOp}&from_date=${fromDate}&to_date=${toDate}&limit=2000`);
-    const revD = await revRes.json();
+    const _rv = await hqLoad(`${API}/hq/visits?operator_id=${currentOp}&from_date=${fromDate}&to_date=${toDate}&limit=2000`);
+    // P8. A failed answer is not "no visits": the screen read $0 billed and 0% utilization.
+    if (!_rv.ok) { el.innerHTML = '<div style="margin:12px;">' + hqLoadFailedHtml(_rv, 'revenue for this period', 'renderRevenue()') + '</div>'; return; }
+    const revD = _rv.d;
     const allFetched = revD.visits || [];
     visits = allFetched.filter(v => {
       const d = v.visit_date || '';
       return d >= fromDate && d <= toDate;
     });
   } catch {
-    // Fallback to D.visits if server fetch fails
+    // P8: hqLoad does not throw, so a failed fetch no longer comes here; it says so above instead.
     visits = (D.visits || []).filter(v => {
       const d = v.visit_date || '';
       return d >= fromDate && d <= toDate;
@@ -11073,8 +11114,13 @@ async function renderRevenue() {
 
   // BUILD 29, AR section: load and append outstanding invoices
   try {
-    const arRes = await fetch(`${API}/hq/ar?operator_id=${currentOp}`, { headers: { 'x-hq-token': window._hqToken || sessionStorage.getItem('hq_token') || '' } });
-    const arData = await arRes.json();
+    const _ar = await hqLoad(`${API}/hq/ar?operator_id=${currentOp}`);
+    if (!_ar.ok) {
+      const revElF = document.getElementById('revenue-content');
+      if (revElF) revElF.innerHTML += '<div style="margin:0 12px 16px;">' + hqLoadFailedHtml(_ar, 'outstanding invoices', 'renderRevenue()') + '</div>';
+      return;
+    }
+    const arData = _ar.d;
     const invoices = arData.invoices || [];
     const totalOut = arData.total_outstanding || 0;
     const overdueCount = arData.overdue_count || 0;
@@ -11333,8 +11379,14 @@ async function loadAgingReport() {
   const sumEl  = document.getElementById('ar-aging-summary');
   if (listEl) listEl.innerHTML = '<div class="empty-state" style="padding:20px;">Loading...</div>';
   try {
-    const res = await hqFetch(`${API}/hq/ar?operator_id=${currentOp}&include_paid=true`);
-    const d = await res.json();
+    const _ar = await hqLoad(`${API}/hq/ar?operator_id=${currentOp}&include_paid=true`);
+    if (!_ar.ok) {
+      _agingData = null;
+      if (listEl) listEl.innerHTML = hqLoadFailedHtml(_ar, 'the aging report', 'loadAgingReport()');
+      if (sumEl) sumEl.innerHTML = '';
+      return;
+    }
+    const d = _ar.d;
     _agingData = d;
     renderAgingList();
     const unpaid = (d.invoices || []).filter(i => !i.paid);
@@ -12800,9 +12852,19 @@ function cspLoadVisits() {
   if (!from || !to || !_cspClientName) { if (sum) sum.style.display = 'none'; return; }
 
   // Fetch visits from server for accurate historical data (D.visits is limited to 500 recent)
-  hqFetch(`${API}/hq/visits?operator_id=${currentOp}&from_date=${from}&limit=500`)
-    .then(r => r.json())
-    .then(d => {
+  hqLoad(`${API}/hq/visits?operator_id=${currentOp}&from_date=${from}&limit=500`)
+    .then(res => {
+      // P8. An ended session is not "0 visits, $0.00 due": the sheet says so beside the summary,
+      // which is hidden, never emptied, so the next load still has its fields. Other failures
+      // keep the cached visits below, as before.
+      const _note = document.getElementById('csp-load-note'); if (_note) _note.remove();
+      if (!res.ok && (res.status === 401 || res.status === 403)) {
+        if (sum) { sum.style.display = 'none'; sum.insertAdjacentHTML('beforebegin', '<div id="csp-load-note">' + hqLoadFailedHtml(res, 'the visits for this payment', 'cspLoadVisits()') + '</div>'); }
+        window._cspVisits = [];
+        return;
+      }
+      if (!res.ok) throw new Error('visits ' + res.status);
+      const d = res.d;
       const allV = (d.visits || []).filter(v =>
         (v.client_name||'').toLowerCase() === _cspClientName.toLowerCase() &&
         v.visit_date >= from && v.visit_date <= to && v.status === 'completed'
@@ -13933,6 +13995,12 @@ let _pollBackoffMs = 30000;
 const _pollMaxMs   = 300000; // 5 min ceiling
 
 async function _doPoll() {
+  // P8. No session, no poll: a tick that found the session ended went on rescheduling itself and
+  // showed "Session expired" on the lock screen every 30 seconds. And one chain only: a tick
+  // that is no longer the current timer (the session ended, or a sign in started a new chain while
+  // it waited) schedules nothing.
+  const _me = window._pollInterval;
+  if (!(window._hqToken || sessionStorage.getItem('hq_token'))) { window._pollInterval = null; return; }
   if (document.hidden) return; // skip when tab not visible
   const prev = JSON.stringify(D?.counts||{});
   try {
@@ -13950,7 +14018,9 @@ async function _doPoll() {
     _hqFetchFails++;
     _pollBackoffMs = Math.min(_pollBackoffMs * 2, _pollMaxMs);
   }
-  // Schedule next poll at current backoff interval
+  // Schedule next poll at current backoff interval, unless this tick ended the session
+  if (!(window._hqToken || sessionStorage.getItem('hq_token'))) { window._pollInterval = null; return; }
+  if (window._pollInterval !== _me) return;
   window._pollInterval = setTimeout(_doPoll, _pollBackoffMs);
 }
 window._pollInterval = setTimeout(_doPoll, 30000);
@@ -14497,10 +14567,19 @@ async function renderSystemHealth() {
 
   // Certs expiring within 30 days, fetch lazily
   try {
-    const res = await fetch(`${API}/hq/ar?operator_id=${currentOp}`, { headers: { 'x-hq-token': window._hqToken || sessionStorage.getItem('hq_token') || '' } });
-    const d = await res.json();
+    const _ar = await hqLoad(`${API}/hq/ar?operator_id=${currentOp}`);
     const outEl = document.getElementById('sh-outstanding');
-    if (outEl) {
+    // P8. Never $0 for an answer that did not come: $0 in green read as nothing owed. The tile's
+    // markup sets 18px inline; a success puts that back (an empty string would delete it).
+    if (outEl && !_ar.ok) {
+      outEl.textContent = (_ar.status === 401 || _ar.status === 403) ? 'Session ended' : 'Not loaded';
+      outEl.style.color = 'var(--amber)';
+      outEl.style.fontSize = '13px';
+      outEl.title = (_ar.status === 401 || _ar.status === 403) ? 'Your HQ session has ended' : 'Could not load outstanding invoices';
+    } else if (outEl) {
+      const d = _ar.d;
+      outEl.style.fontSize = '18px';
+      outEl.title = '';
       const total = d.total_outstanding || 0;
       outEl.textContent = total > 0 ? '$' + total.toFixed(0) : '$0';
       outEl.style.color = total > 0 ? 'var(--amber)' : 'var(--green2)';
