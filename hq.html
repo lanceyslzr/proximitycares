@@ -238,7 +238,7 @@ input,select,textarea{font-family:var(--sans);font-size:16px;}
 a{color:inherit;text-decoration:none;}
 
 /* LOCK */
-#lock{position:fixed;inset:0;background:var(--bg);z-index:999;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;text-align:center;padding:20px;}
+#lock{position:fixed;inset:0;background:var(--bg);z-index:5000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px;text-align:center;padding:20px;}
 .lock-logo{font-family:var(--serif);font-size:30px;color:var(--text);font-weight:300;letter-spacing:2px;text-align:center;width:100%;max-width:320px;}
 .lock-logo em{color:var(--teal2);font-style:italic;}
 .lock-sub{font-family:var(--mono);font-size:12px;letter-spacing:3px;text-transform:uppercase;color:var(--muted2);}
@@ -4141,21 +4141,30 @@ function hqFetch(url, opts = {}) {
 // so there it means the session has ended. Other /hq routes also answer 401 to a wrong PIN typed
 // into a form, so nothing here treats every 401 as an ended session.
 async function hqLoad(url) {
+  // P9. The sign in count when the request went out (gen): a "Sign in" note drawn for its answer can end only that
+  // session, never one a sign in started while the request was out.
+  const gen = _hqSessGen;
   try {
     const res = await hqFetch(url);
     const d = await res.json().catch(() => null);
-    return { ok: res.ok && !!d && d.success !== false, status: res.status, d };
-  } catch (e) { return { ok: false, status: 0, d: null }; }
+    return { ok: res.ok && !!d && d.success !== false, status: res.status, d, gen };
+  } catch (e) { return { ok: false, status: 0, d: null, gen }; }
 }
 // What a screen says when it could not load. what is fixed text from this file; retry is the
 // name of the function that drew the screen. A 401 is the ended session; a 403 is a session that
 // belongs to another agency than the page names; for both, signing in again is the way on, and
 // any open sheet is closed first so it cannot stay on top of the next session.
+// P9. Counts sign ins on this page. A "Sign in" note carries the count it was drawn under, so a note left in a
+// sheet under the lock cannot end the session of the sign in that came after it.
+let _hqSessGen = 0;
 function hqLoadFailedHtml(r, what, retry) {
   const ended = !!r && (r.status === 401 || r.status === 403);
   const msg = ended ? 'Your HQ session has ended, so ' + what + ' cannot be shown. Sign in again.'
                     : 'Could not load ' + what + '. Nothing is shown rather than a number that may be wrong.';
-  const act = ended ? 'closeAllSheets();hqSessionEnded()' : retry;
+  // P9. A note drawn for a session that a sign in has since replaced reloads under the new one instead, and closes
+  // nothing, so a sheet with work in it stays open.
+  const gen = r && r.gen !== undefined ? r.gen : _hqSessGen;
+  const act = ended ? 'if (' + gen + ' === _hqSessGen) { closeAllSheets(); hqSessionEnded(' + gen + '); } else { ' + retry + ' }' : retry;
   return '<div class="hq-load-failed" style="font-family:var(--mono);font-size:12px;line-height:1.5;color:var(--amber);padding:12px 0;">' + msg
     + ' <button type="button" onclick="' + act + '" style="background:none;border:1px solid var(--border2);border-radius:6px;color:var(--text);font:inherit;padding:2px 8px;cursor:pointer;">'
     + (ended ? 'Sign in' : 'Try again') + '</button></div>';
@@ -4231,7 +4240,7 @@ let currentOp = window._hqOperatorId || sessionStorage.getItem('hq_operator_id')
 let currentOpName = window._hqOperatorName || sessionStorage.getItem('hq_operator_name') || 'My Agency';
 
 /* HQ REALTIME (mirrors the PSW portal; additive, 30s polling stays as the fallback) */
-let _hqSupaClient = null, _hqRealtimeCh = null, _hqRtDebounce = {};
+let _hqSupaClient = null, _hqRealtimeCh = null, _hqRtDebounce = {}, _hqRtGen = 0;
 function _hqRtHit(key, fn){
   if (_hqRtDebounce[key]) clearTimeout(_hqRtDebounce[key]);
   _hqRtDebounce[key] = setTimeout(() => { try { fn(); } catch(e){} }, 800);
@@ -4246,6 +4255,8 @@ async function _hqRefreshLive(){
     const _from = new Date(Date.now() - 90*86400000).toLocaleDateString('en-CA',{timeZone:'America/Toronto'});
     const _r = await fetch(`${API}/hq/visits?operator_id=${currentOp}&limit=500&from_date=${_from}`, { headers: _h });
     const _d = await _r.json();
+    // P9. A refresh out at a lock draws nothing behind it: its redraws fetch, and would fetch with no session.
+    if (_h['x-hq-token'] !== (window._hqToken || sessionStorage.getItem('hq_token') || '')) return;
     if (_d && _d.visits) D.visits = _d.visits;
   } catch(e) { return; }
   try {
@@ -4259,7 +4270,10 @@ async function _hqRefreshLive(){
 }
 async function initHQRealtime(){
   try {
-    if (_hqSupaClient || !window.supabase) return;
+    // P9. One channel at a time, and again after an unlock: the guard is the channel, not the client, and a
+    // channel asked for before a lock or sign out (hqStopBackground moves _hqRtGen on) is never opened after it.
+    if (_hqRealtimeCh || !window.supabase) return;
+    const gen = _hqRtGen;
     const token = window._hqToken || sessionStorage.getItem('hq_token') || '';
     if (!token) return;
     const r = await fetch(`${API}/hq/realtime-config`, { headers: { 'x-hq-token': token } });
@@ -4267,7 +4281,8 @@ async function initHQRealtime(){
     const url = ((d.supabase && d.supabase.url) || '').trim();
     const anon = ((d.supabase && d.supabase.anon_key) || '').trim();
     if (!url || !anon) return;
-    _hqSupaClient = window.supabase.createClient(url, anon, { realtime: { params: { eventsPerSecond: 2 } } });
+    if (gen !== _hqRtGen || _hqRealtimeCh) return;
+    if (!_hqSupaClient) _hqSupaClient = window.supabase.createClient(url, anon, { realtime: { params: { eventsPerSecond: 2 } } });
     const op = currentOp;
     _hqRealtimeCh = _hqSupaClient
       .channel('hq_' + String(op).replace(/[^a-z0-9]/gi,'_').toLowerCase())
@@ -4330,7 +4345,17 @@ function lk(k) {
             if (solEl) solEl.textContent = d.agency_name;
           }
           document.getElementById('lock').style.display = 'none';
+          // P9. The cover comes off and the idle lock is armed first, so a render that throws below cannot leave the
+          // app unusable or never locking; the lock screen's message is cleared, with any timer still due to hide one;
+          // and notes drawn for the session before this one end nothing.
+          hqCoverUnderLock(false);
+          _hqSessGen++;
+          clearTimeout(_lockErrTimer);
+          { const _le = document.getElementById('lock-err'); if (_le) _le.classList.remove('show'); }
           document.getElementById('app').style.display = 'block';
+          // The 15 minute idle lock was armed only when a reload restored the session, never by a sign in. Armed
+          // once the app shows, since resetIdleTimer arms only then.
+          startHQIdleTimer();
           // Show loading state immediately before data arrives
           const todayShifts = document.getElementById('today-shifts-list');
           if (todayShifts) todayShifts.innerHTML = '<div style="padding:16px;text-align:center;font-family:var(--mono);font-size:12px;color:var(--muted);letter-spacing:2px;">LOADING...</div>';
@@ -4354,7 +4379,8 @@ function lk(k) {
           errEl.classList.add('show');
           for (let i=0;i<4;i++) document.getElementById('d'+i).classList.remove('filled');
           lockIn = '';
-          setTimeout(() => {
+          clearTimeout(_lockErrTimer);
+          _lockErrTimer = setTimeout(() => {
             errEl.classList.remove('show');
             errEl.textContent = 'Incorrect PIN';
           }, 4000);
@@ -4369,7 +4395,8 @@ function lk(k) {
         errEl.classList.add('show');
         for (let i=0;i<4;i++) document.getElementById('d'+i).classList.remove('filled');
         lockIn = '';
-        setTimeout(() => {
+        clearTimeout(_lockErrTimer);
+        _lockErrTimer = setTimeout(() => {
           errEl.classList.remove('show');
           errEl.textContent = 'Incorrect PIN';
         }, 3000);
@@ -4378,6 +4405,8 @@ function lk(k) {
   }
 }
 function ld() { lockIn = lockIn.slice(0,-1); updateDots(); }
+// P9. The one timer that hides the lock screen's message, so a timer left from a wrong PIN cannot hide a newer one.
+let _lockErrTimer = null;
 
 // KB (BUILD_PLAN 4.102). THE KEYBOARD DRIVES THE PIN PAD ON A LAPTOP. A digit
 // on the top row or the number pad presses the same key a tap does, and
@@ -4388,7 +4417,8 @@ function ld() { lockIn = lockIn.slice(0,-1); updateDots(); }
 document.addEventListener('keydown', function (e) {
   if (e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const t = e.target;
-  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable) && t.getClientRects().length) return;
+  // P9. Only a field on the lock screen itself steps aside: a field in a sheet under the lock still has layout.
+  if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.tagName === 'SELECT' || t.isContentEditable) && t.getClientRects().length && t.closest && t.closest('#lock')) return;
   const pad = document.querySelector('#lock .lock-pad');
   if (!pad || pad.getClientRects().length === 0) return;
   if (/^[0-9]$/.test(e.key)) { e.preventDefault(); lk(e.key); }
@@ -4761,8 +4791,18 @@ async function loadClientVitals(clientName) {
 // P8. THE ENDED SESSION, ONE ROUTINE: loadAll's own 401 branch, moved here unchanged so a money
 // screen's "Sign in" does exactly what the overview does: stop polling, forget the token, show
 // the lock screen.
-function hqSessionEnded() {
-  if (window._pollInterval) { clearTimeout(window._pollInterval); window._pollInterval = null; }
+function hqSessionEnded(gen) {
+  // P9. Every background job stops (hqStopBackground) and nothing under the lock screen can take a key. The
+  // session is ended on the server too: after a 401 it is already gone, but after a 403 (a session of another
+  // agency than the page names) it was still alive. The message is said only when a session was in use, and on
+  // the lock screen itself: the toast lives inside #app, which is hidden here, so it was never seen. A "Sign in"
+  // note drawn for a session that a sign in has since replaced passes its generation and ends nothing.
+  if (gen !== undefined && gen !== _hqSessGen) return;
+  const _tok = window._hqToken || sessionStorage.getItem('hq_token') || '';
+  const _wasIn = !!_tok;
+  hqStopBackground();
+  hqCoverUnderLock(true);
+  if (_tok) fetch(`${API}/hq/logout`, { method: 'POST', headers: { 'x-hq-token': _tok }, keepalive: true }).catch(() => {});
   window._hqToken = null;
   try { sessionStorage.removeItem('hq_auth'); } catch(e) {}
   try { sessionStorage.removeItem('hq_token'); } catch(e) {}
@@ -4772,7 +4812,8 @@ function hqSessionEnded() {
   const lockEl = document.getElementById('lock');
   if (appEl) appEl.style.display = 'none';
   if (lockEl) lockEl.style.display = 'flex';
-  showToast('Session expired, please re-enter your PIN', 'err');
+  const _le = document.getElementById('lock-err');
+  if (_wasIn && _le) { clearTimeout(_lockErrTimer); _le.textContent = 'Session expired, please re-enter your PIN'; _le.classList.add('show'); }
 }
 
 // ── WIRE INTO showSect ──
@@ -4782,11 +4823,18 @@ async function loadAll(spin=false) {
   if (_hqFetching) return;
   _hqFetching = true;
   if(spin) { const b=document.getElementById('refresh-btn'); if(b){b.classList.add('refresh-spin'); setTimeout(()=>b.classList.remove('refresh-spin'),800);} }
+  let _usedTok = '';
   try {
     const _headers = { 'x-hq-token': window._hqToken || sessionStorage.getItem('hq_token') || '' };
+    _usedTok = _headers['x-hq-token'];
+    // P9. Whether the tab still holds the token this load began with. A lock, a sign out or a sign in can come
+    // while it waits; after each wait it goes on only for the session it began with, so a load already out at a
+    // lock draws nothing and asks for nothing behind it.
+    const _held = () => _usedTok === (window._hqToken || sessionStorage.getItem('hq_token') || '');
 
     // ── STEP 1: Overview, critical path ─────────────────────────────────────
     const overviewRes = await fetch(`${API}/hq/overview?operator_id=${currentOp}`, { headers: _headers });
+    if (!_held()) return;
 
     // 401 = session expired, show lock screen, stop polling, do not toast
     if (overviewRes.status === 401) { hqSessionEnded(); return; }
@@ -4797,6 +4845,7 @@ async function loadAll(spin=false) {
     }
 
     const freshD = await overviewRes.json();
+    if (!_held()) return;
     if (!freshD.success) throw new Error(freshD.error || 'Overview API error');
     D = freshD;
 
@@ -4853,6 +4902,7 @@ async function loadAll(spin=false) {
         })
         .catch(() => {}),
     ]);
+    if (!_held()) return;
 
     // ── STEP 3: Render ────────────────────────────────────────────────────────
     window._sentimentData = null;
@@ -4889,6 +4939,10 @@ async function loadAll(spin=false) {
     }
   } finally {
     _hqFetching = false;
+    // P9. One load at a time, so a sign in that came while this one was out could not start its own: run it now,
+    // for the session the tab holds.
+    const _nowTok = window._hqToken || sessionStorage.getItem('hq_token') || '';
+    if (_nowTok && _nowTok !== _usedTok) setTimeout(() => loadAll(false), 0);
   }
 }
 function renderAll() {
@@ -7621,6 +7675,14 @@ function hqDocUrl(raw, kind) {
   const route = kind === 'client' ? 'client-document' : 'psw-document';
   return `${API}/hq/${route}?path=${encodeURIComponent(path)}&_hqt=${encodeURIComponent(tok)}`;
 }
+// P9. A document link drawn in an earlier session (a sheet left open under the lock, then unlocked) carries a
+// token that a lock has ended. At the click, the token in it becomes the one this tab holds now.
+document.addEventListener('click', function (e) {
+  const a = e.target && e.target.closest ? e.target.closest('a[href*="_hqt="]') : null;
+  if (!a) return;
+  const cur = window._hqToken || sessionStorage.getItem('hq_token') || '';
+  if (cur) a.href = a.href.replace(/([?&]_hqt=)[^&#]*/, '$1' + encodeURIComponent(cur));
+}, true);
 
 // B118. PORTED FROM family.html:3285 famDropPhoto, CARVE-OUT AND ALL.
 //
@@ -7646,6 +7708,15 @@ function hqDropPhoto(img) {
   const cell = img && img.closest ? img.closest('.hq-photo-cell') : null;
   if (!cell) return;
   const src = String((img && img.getAttribute && img.getAttribute('src')) || '');
+  // P9. A photo drawn with an earlier session's token fails for that reason alone (a lock ends the session). It is
+  // asked for once more with the token this tab holds now and is never removed for it; with no session at all it
+  // is left as it is.
+  const _m = src.match(/[?&]_hqt=([^&#]*)/);
+  const _cur = window._hqToken || sessionStorage.getItem('hq_token') || '';
+  if (_m && decodeURIComponent(_m[1]) !== _cur) {
+    if (_cur && img.dataset && !img.dataset.hqTokRetried) { img.dataset.hqTokRetried = '1'; img.src = src.replace(/([?&]_hqt=)[^&#]*/, '$1' + encodeURIComponent(_cur)); }
+    return;
+  }
   if (/\.(heic|heif|tif|tiff)(\?|$)/i.test(src)) {
     cell.setAttribute('title', 'This photo cannot be displayed in this browser');
     cell.style.opacity = '0.4';
@@ -10599,6 +10670,7 @@ async function saveShift(addAnother = false) {
       const clientObj = (D.clients||[]).find(x => (`${x.first_name||''} ${x.last_name||''}`.trim()) === client);
       const isTwoPsw = clientObj?.requires_two_psw && psw2;
       // Fire all creates in parallel for speed
+      const _sgen = _hqSessGen;
       const results = await Promise.all(uniqueDates.map(async d => {
         // Generate a shared joint_booking_id per date for 2-person visits
         const jointBookingId = isTwoPsw ? crypto.randomUUID() : null;
@@ -10633,17 +10705,9 @@ async function saveShift(addAnother = false) {
       const failed=results.filter(r=>!r.success);
       if (created === 0 && failed.length > 0) {
         const firstErr = failed[0];
-        if (firstErr?._sessionExpired) {
-          window._hqToken = null;
-          sessionStorage.removeItem('hq_token');
-          sessionStorage.removeItem('hq_auth');
-          showToast('Session expired, please log in again', 'err');
-          setTimeout(() => {
-            document.getElementById('app').style.display = 'none';
-            document.getElementById('lock').style.display = 'flex';
-          }, 1200);
-          return;
-        }
+        // P9. The one ended session handled by hand, which left every background job running behind the lock. It
+        // passes the sign in count its requests went out under, so a lock and unlock while they were out ends nothing.
+        if (firstErr?._sessionExpired) { hqSessionEnded(_sgen); return; }
         const errMsg = firstErr?.error || firstErr?.message || 'Booking failed';
         if (firstErr?.conflict) {
           const c = firstErr.conflict;
@@ -13985,7 +14049,7 @@ async function toggleFamilyContactPref(id, type, value) {
 
 // Auto-refresh every 30s, when 20 PSWs are active, data stays current
 // Offline detection
-window.addEventListener('online', () => { showToast('Back online', 'ok'); loadAll(false); });
+window.addEventListener('online', () => { showToast('Back online', 'ok'); if (window._hqToken || sessionStorage.getItem('hq_token')) loadAll(false); });
 window.addEventListener('offline', () => { showToast('No connection, data may be stale', 'err'); });
 
 // ── AUTO-POLL with exponential backoff on failure ──────────────────────────
@@ -16860,10 +16924,53 @@ function _loadTimeOffList() {
 // ── WORKFLOW FIX: renderAll wires, make sure all sections re-render correctly ──
 const _origRenderAll = typeof renderAll === 'function' ? renderAll : null;
 
+// P9 (BG, OUTSTANDING section 8, BUILD_PLAN 4.110). ONE TEARDOWN FOR EVERY WAY HQ STOPS SHOWING DATA: a lock, a
+// sign out and an ended session. Each stopped some jobs and not others, so the messages refresh (30 seconds), the
+// attendance board (30 seconds), the GPS map (60 seconds) and the realtime channel went on fetching visits and
+// caregiver locations behind the lock screen. signOutHQ cleared window._mapInterval, which is never set: the map
+// timer is a script level let. The map and the attendance board are closed, not only paused, so neither shows
+// stale data after the next sign in.
+function hqStopBackground() {
+  clearTimeout(_hqIdleTimer);
+  _hqIdleTimer = null;
+  if (window._pollInterval) { clearTimeout(window._pollInterval); window._pollInterval = null; }
+  if (window._msgRefreshInterval) { clearInterval(window._msgRefreshInterval); window._msgRefreshInterval = null; }
+  if (_mapVisible) toggleLiveMap();
+  if (_mapInterval) { clearInterval(_mapInterval); _mapInterval = null; }
+  if (attendanceVisible) toggleAttendance();
+  stopAttendanceTimer();
+  _hqRtGen++;
+  for (const k in _hqRtDebounce) clearTimeout(_hqRtDebounce[k]);
+  _hqRtDebounce = {};
+  if (_hqRealtimeCh && _hqSupaClient) { try { Promise.resolve(_hqSupaClient.removeChannel(_hqRealtimeCh)).catch(() => {}); } catch (e) {} }
+  _hqRealtimeCh = null;
+}
+
+// P9. While the lock screen shows, nothing under it can take focus or a key: every other top level element is
+// inert, the sixteen sheets and overlays that live outside #app included, and whatever had focus loses it. So a PIN
+// typed on a keyboard reaches the pad, never a field hidden under the lock. A sign in lifts it.
+function hqCoverUnderLock(on) {
+  for (const el of document.body.children) {
+    if (el.id === 'lock' || el.tagName === 'SCRIPT') continue;
+    el.inert = !!on;
+  }
+  const f = document.activeElement;
+  if (on && f && f !== document.body && !(f.closest && f.closest('#lock')) && f.blur) f.blur();
+}
+
 function lockHQ() {
-  // LOCK, keeps server session token alive, just hides the app behind PIN
-  // PSW-style: show lock screen, require PIN re-entry to resume
-  // Does NOT call /hq/logout, session stays valid
+  // P9 (BG). A LOCK IS A REAL LOCK, AND IT IS NOT A BREAK GLASS. This posted /hq/break-glass with reason
+  // clinical_emergency for client __system__ on every lock, so each idle lock was written into the audit trail as a
+  // clinical emergency (BUILD_PLAN 4.110). And it kept the session: the token stayed in this tab, so a reload opened
+  // HQ with no PIN, and the background jobs ran on behind the lock screen. Unlocking always signs in afresh (lk
+  // posts /hq/auth, which writes the login row), so the session is ended here and nothing is written for the lock
+  // itself. The agency stays chosen (hq_op, hq_operator_id), so the lock screen asks for the same agency's PIN.
+  const tok = window._hqToken || sessionStorage.getItem('hq_token');
+  hqStopBackground();
+  window._hqToken = null;
+  try { sessionStorage.removeItem('hq_auth'); } catch(e) {}
+  try { sessionStorage.removeItem('hq_token'); } catch(e) {}
+  if (tok) fetch(`${API}/hq/logout`, { method: 'POST', headers: { 'x-hq-token': tok }, keepalive: true }).catch(() => {});
   lockIn = '';
   for (let i = 0; i < 4; i++) {
     const d = document.getElementById('d'+i);
@@ -16871,18 +16978,7 @@ function lockHQ() {
   }
   document.getElementById('app').style.display = 'none';
   document.getElementById('lock').style.display = 'flex';
-  clearTimeout(_hqIdleTimer);
-  _hqIdleTimer = null;
-  if (window._pollInterval) { clearInterval(window._pollInterval); window._pollInterval = null; }
-  // Log lock event to audit
-  const tok = window._hqToken || sessionStorage.getItem('hq_token');
-  if (tok) {
-    fetch(`${API}/hq/break-glass`, {
-      method: 'POST',
-      headers: {'Content-Type':'application/json','x-hq-token':tok},
-      body: JSON.stringify({client_slug:'__system__',reason:'clinical_emergency',client_name:'Session Lock'})
-    }).catch(()=>{});
-  }
+  hqCoverUnderLock(true);
 }
 
 function signOutHQ() {
@@ -16901,10 +16997,8 @@ function signOutHQ() {
   }
   document.getElementById('app').style.display = 'none';
   document.getElementById('lock').style.display = 'flex';
-  clearTimeout(_hqIdleTimer);
-  _hqIdleTimer = null;
-  if (window._pollInterval) { clearInterval(window._pollInterval); window._pollInterval = null; }
-  if (window._mapInterval) { clearInterval(window._mapInterval); window._mapInterval = null; }
+  hqStopBackground();
+  hqCoverUnderLock(true);
 }
 
 
@@ -16973,6 +17067,8 @@ if (sessionStorage.getItem('hq_auth') === '1' && sessionStorage.getItem('hq_toke
 }
   } catch(e) {}
 })();
+// P9. A page that opens on the lock screen is covered too, once every element under it exists.
+document.addEventListener('DOMContentLoaded', () => { if (document.getElementById('app').style.display !== 'block') hqCoverUnderLock(true); });
 
 
 // Upload PSW compliance document from HQ
