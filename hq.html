@@ -5127,13 +5127,13 @@ function renderLeads() {
     const name = [l.first_name,l.last_name].filter(Boolean).join(' ') || l.email?.split('@')[0] || l.phone || 'Lead #'+l.id?.slice(-4);
     const st = l.status||'new';
     return `
-    <div class="lead-swipe-wrap" id="swipe-wrap-${l.id}">
-      <div class="lead-swipe-inner card" id="swipe-inner-${l.id}" style="margin:0;border-radius:10px;overflow:hidden;">
-        <div class="card-header" onclick="openLeadDetail('${l.id}')">
+    <div class="lead-swipe-wrap" id="swipe-wrap-${escHtml(l.id)}">
+      <div class="lead-swipe-inner card" id="swipe-inner-${escHtml(l.id)}" style="margin:0;border-radius:10px;overflow:hidden;">
+        <div class="card-header" data-lead-id="${escHtml(l.id)}" onclick="openLeadDetail(this.dataset.leadId)">
           <div style="flex:1;min-width:0;">
-            <div class="card-name">${name}</div>
-            <div class="card-sub">${l.phone?`<a href="tel:${l.phone}" onclick="event.stopPropagation()">${l.phone}</a>`:l.email||'—'}</div>
-            <div class="card-meta">${[l.care_type_interest,l.urgency,l.city].filter(Boolean).join(' · ')}</div>
+            <div class="card-name">${escHtml(name)}</div>
+            <div class="card-sub">${l.phone?`<a href="tel:${escHtml(l.phone)}" onclick="event.stopPropagation()">${escHtml(l.phone)}</a>`:(l.email?escHtml(l.email):'\u2014')}</div>
+            <div class="card-meta">${escHtml([l.care_type_interest,l.urgency,l.city].filter(Boolean).join(' · '))}</div>
             <div class="seq-row">
               <div class="sdot ${l.day1_sent?'done':'pending'}"></div>
               <div class="sdot ${l.day3_sent?'done':'pending'}"></div>
@@ -5142,19 +5142,19 @@ function renderLeads() {
             </div>
           </div>
           <div class="card-right">
-            <span class="badge b-${st}">${st}</span>
+            <span class="badge b-${escHtml(st)}">${escHtml(st)}</span>
             <div class="card-age">${ago(l.created_at)}</div>
           </div>
         </div>
         <div class="card-actions">
-          ${l.phone?`<div class="card-act call" onclick="window.location.href='tel:${l.phone}'">Call</div>`:''}
-          ${l.phone?`<div class="card-act" onclick="window.location.href='sms:${l.phone}'">Text</div>`:''}
-          <div class="card-act warn" onclick="openStatusSheet('${l.id}')">Status</div>
-          <div class="card-act ok" onclick="convertLead('${l.id}','${l.email||''}')">✓ Convert</div>
-          ${l.email?`<div class="card-act" onclick="sendIntakeLinkFromLead('${l.email}','${(l.first_name||'')+' '+(l.last_name||'')}'.trim(),'')" style="font-size:11px;min-height:44px;touch-action:manipulation;">Intake Link</div>`:''}
+          ${l.phone?`<div class="card-act call" data-phone="${escHtml(l.phone)}" onclick="window.location.href='tel:'+this.dataset.phone">Call</div>`:''}
+          ${l.phone?`<div class="card-act" data-phone="${escHtml(l.phone)}" onclick="window.location.href='sms:'+this.dataset.phone">Text</div>`:''}
+          <div class="card-act warn" data-lead-id="${escHtml(l.id)}" onclick="openStatusSheet(this.dataset.leadId)">Status</div>
+          <div class="card-act ok" data-lead-id="${escHtml(l.id)}" data-email="${escHtml(l.email||'')}" onclick="convertLead(this.dataset.leadId,this.dataset.email)">✓ Convert</div>
+          ${l.email?`<div class="card-act" data-email="${escHtml(l.email)}" data-name="${escHtml(((l.first_name||'')+' '+(l.last_name||'')).trim())}" onclick="sendIntakeLinkFromLead(this.dataset.email,this.dataset.name,'')" style="font-size:11px;min-height:44px;touch-action:manipulation;">Intake Link</div>`:''}
         </div>
       </div>
-      <div class="lead-swipe-delete" id="swipe-del-${l.id}" data-lead-id="${l.id}" onclick="deleteLeadFromSwipe('${l.id}')">
+      <div class="lead-swipe-delete" id="swipe-del-${escHtml(l.id)}" data-lead-id="${escHtml(l.id)}" onclick="deleteLeadFromSwipe(this.dataset.leadId)">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" width="18" height="18"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
         Delete
       </div>
@@ -5252,24 +5252,24 @@ function openLeadDetail(id) {
   const name = `${l.first_name||''} ${l.last_name||''}`.trim();
   document.getElementById('lead-sheet-title').textContent = name;
   document.getElementById('lead-sheet-body').innerHTML = `
-    <div class="cpf"><div class="cpf-lbl">Email</div><div class="cpf-val">${l.email?`<a href="mailto:${l.email}">${l.email}</a>`:'—'}</div></div>
-    <div class="cpf"><div class="cpf-lbl">Phone</div><div class="cpf-val">${l.phone?`<a href="tel:${l.phone}">${l.phone}</a>`:'—'}</div></div>
+    <div class="cpf"><div class="cpf-lbl">Email</div><div class="cpf-val">${l.email?`<a href="mailto:${escHtml(l.email)}">${escHtml(l.email)}</a>`:'\u2014'}</div></div>
+    <div class="cpf"><div class="cpf-lbl">Phone</div><div class="cpf-val">${l.phone?`<a href="tel:${escHtml(l.phone)}">${escHtml(l.phone)}</a>`:'\u2014'}</div></div>
     <div class="cpf"><div class="cpf-lbl">City</div><div class="cpf-val">${escHtml(l.city||'')||'—'}</div></div>
     <div class="cpf"><div class="cpf-lbl">Care for</div><div class="cpf-val">${escHtml(l.care_needed_for||'')||'—'}</div></div>
     <div class="cpf"><div class="cpf-lbl">Care type</div><div class="cpf-val">${escHtml(l.care_type_interest||'')||'—'}</div></div>
     <div class="cpf"><div class="cpf-lbl">Urgency</div><div class="cpf-val">${escHtml(l.urgency||'')||'—'}</div></div>
     <div class="cpf"><div class="cpf-lbl">Preferred time</div><div class="cpf-val">${escHtml(l.preferred_time||'')||'—'}</div></div>
-    <div class="cpf"><div class="cpf-lbl">Source</div><div class="cpf-val">${l.source||'—'}</div></div>
-    <div class="cpf"><div class="cpf-lbl">Status</div><div class="cpf-val"><span class="badge b-${l.status||'new'}">${l.status||'new'}</span></div></div>
+    <div class="cpf"><div class="cpf-lbl">Source</div><div class="cpf-val">${escHtml(l.source||'')||'\u2014'}</div></div>
+    <div class="cpf"><div class="cpf-lbl">Status</div><div class="cpf-val"><span class="badge b-${escHtml(l.status||'new')}">${escHtml(l.status||'new')}</span></div></div>
     <div class="cpf"><div class="cpf-lbl">Follow-ups</div><div class="cpf-val" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;">
       <span class="badge ${l.day1_sent?'b-converted':'b-dead'}">Day 1 ${l.day1_sent?'✓':'pending'}</span>
       <span class="badge ${l.day3_sent?'b-converted':'b-dead'}">Day 3 ${l.day3_sent?'✓':'pending'}</span>
       <span class="badge ${l.day7_sent?'b-converted':'b-dead'}">Day 7 ${l.day7_sent?'✓':'pending'}</span>
     </div></div>
-    <div class="cpf"><div class="cpf-lbl">Notes</div><div class="cpf-val">${l.notes||'<span class="cpf-empty">No notes</span>'}</div></div>
+    <div class="cpf"><div class="cpf-lbl">Notes</div><div class="cpf-val">${l.notes?escHtml(l.notes):'<span class="cpf-empty">No notes</span>'}</div></div>
     <div class="cpf"><div class="cpf-lbl">Created</div><div class="cpf-val">${fmtdt(l.created_at)}</div></div>
-    <button class="sbtn" style="margin-top:12px;" onclick="openStatusSheet('${l.id}');closeSheet('lead-sheet');">Update Status</button>
-    <button class="sbtn ghost" style="margin-top:8px;" onclick="convertLead('${l.id}','${l.email||''}');closeSheet('lead-sheet');">Mark Converted + Stop Emails</button>`;
+    <button class="sbtn" style="margin-top:12px;" data-lead-id="${escHtml(l.id)}" onclick="openStatusSheet(this.dataset.leadId);closeSheet('lead-sheet');">Update Status</button>
+    <button class="sbtn ghost" style="margin-top:8px;" data-lead-id="${escHtml(l.id)}" data-email="${escHtml(l.email||'')}" onclick="convertLead(this.dataset.leadId,this.dataset.email);closeSheet('lead-sheet');">Mark Converted + Stop Emails</button>`;
   openSheet('lead-sheet');
 }
 
@@ -8124,22 +8124,22 @@ function renderCRM() {
       const canFwd = si < stages.length - 1;
       const stageLabel = (isOperatorView ? CRM_STAGE_LABELS_SYS : CRM_STAGE_LABELS_CARE);
       const demoSlug = (agency.toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,''));
-      return `<div class="crm-card${stage==='closed'?' closed':''}" draggable="true" ondragstart="crmDragStart(event,'${l.id}','${isSeed?'seed':'db'}','${stage}')">
+      return `<div class="crm-card${stage==='closed'?' closed':''}" draggable="true" data-lead-id="${escHtml(l.id)}" ondragstart="crmDragStart(event,this.dataset.leadId,'${isSeed?'seed':'db'}','${stage}')">
         <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:6px;">
           <div style="min-width:0;flex:1;">
-            <div class="crm-card-name">${name}</div>
-            <div class="crm-card-agency">${agency}${city?' · '+city:''}</div>
-            <div class="crm-card-meta">${date}${l.source?' · '+l.source:''}</div>
+            <div class="crm-card-name">${escHtml(name)}</div>
+            <div class="crm-card-agency">${escHtml(agency)}${city?' · '+escHtml(city):''}</div>
+            <div class="crm-card-meta">${date}${l.source?' · '+escHtml(l.source):''}</div>
           </div>
-          <button data-del-id="${l.id}" data-del-type="${isSeed?'seed':'db'}" data-del-name="${name.replace(/"/g,'&quot;')}" onclick="crmDelete(this.dataset.delId,this.dataset.delType,this.dataset.delName,event)" style="flex-shrink:0;font-size:13px;color:var(--muted);background:none;border:none;padding:2px 4px;line-height:1;cursor:pointer;touch-action:manipulation;" title="Delete">✕</button>
+          <button data-del-id="${escHtml(l.id)}" data-del-type="${isSeed?'seed':'db'}" data-del-name="${escHtml(name)}" onclick="crmDelete(this.dataset.delId,this.dataset.delType,this.dataset.delName,event)" style="flex-shrink:0;font-size:13px;color:var(--muted);background:none;border:none;padding:2px 4px;line-height:1;cursor:pointer;touch-action:manipulation;" title="Delete">✕</button>
         </div>
-        ${l.notes?`<div style="font-size:11px;color:var(--muted);margin-bottom:6px;line-height:1.4;">${l.notes.slice(0,80)}${l.notes.length>80?'...':''}</div>`:''}
+        ${l.notes?`<div style="font-size:11px;color:var(--muted);margin-bottom:6px;line-height:1.4;">${escHtml(l.notes.slice(0,80))}${l.notes.length>80?'...':''}</div>`:''}
         <div class="crm-card-acts">
-          ${l.phone?`<a href="tel:${l.phone}" class="crm-card-btn call" onclick="event.stopPropagation()"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" style="display:inline;vertical-align:middle;margin-right:3px"><path d="M2 2h2.5l1 2.5-1.5 1a6 6 0 0 0 3 3l1-1.5L10.5 8V10c-5 .5-9-4-8.5-8z" stroke="#6dbdd4" stroke-width="1.2" stroke-linejoin="round"/></svg>Call</a>`:''}
-          ${l.email?`<a href="mailto:${l.email}" class="crm-card-btn demo" onclick="event.stopPropagation()">✉ Email</a>`:''}
+          ${l.phone?`<a href="tel:${escHtml(l.phone)}" class="crm-card-btn call" onclick="event.stopPropagation()"><svg width="11" height="11" viewBox="0 0 12 12" fill="none" style="display:inline;vertical-align:middle;margin-right:3px"><path d="M2 2h2.5l1 2.5-1.5 1a6 6 0 0 0 3 3l1-1.5L10.5 8V10c-5 .5-9-4-8.5-8z" stroke="#6dbdd4" stroke-width="1.2" stroke-linejoin="round"/></svg>Call</a>`:''}
+          ${l.email?`<a href="mailto:${escHtml(l.email)}" class="crm-card-btn demo" onclick="event.stopPropagation()">✉ Email</a>`:''}
           <a href="https://proximitysystems.ca/${demoSlug}-premium.html" target="_blank" class="crm-card-btn demo" onclick="event.stopPropagation()">Demo</a>
-          ${canFwd?`<button class="crm-card-btn move" onclick="crmMove('${l.id}','${isSeed?'seed':'db'}','${stages[si+1]}',event)">→ ${CRM_STAGE_LABELS[stages[si+1]]}</button>`:''}
-          ${canBack?`<button class="crm-card-btn" onclick="crmMove('${l.id}','${isSeed?'seed':'db'}','${stages[si-1]}',event)" style="font-size:11px;opacity:.5;">← Back</button>`:''}
+          ${canFwd?`<button class="crm-card-btn move" data-lead-id="${escHtml(l.id)}" onclick="crmMove(this.dataset.leadId,'${isSeed?'seed':'db'}','${stages[si+1]}',event)">→ ${CRM_STAGE_LABELS[stages[si+1]]}</button>`:''}
+          ${canBack?`<button class="crm-card-btn" data-lead-id="${escHtml(l.id)}" onclick="crmMove(this.dataset.leadId,'${isSeed?'seed':'db'}','${stages[si-1]}',event)" style="font-size:11px;opacity:.5;">← Back</button>`:''}
         </div>
       </div>`;
     }).join('');
@@ -15786,9 +15786,9 @@ function runGlobalSearch(q) {
     html += matchClients.map(c => {
       const name = ((c.first_name||'')+' '+(c.last_name||'')).trim();
       const ini = name.split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
-      return `<div class="search-result-item" onclick="toggleSearch();showSect('clients');setTimeout(()=>openClientDetail('${c.id}'),200)">
-        <div class="search-result-icon sri-client">${ini}</div>
-        <div class="search-result-main"><div class="search-result-name">${name}</div><div class="search-result-sub">${c.assigned_psw||'Unassigned'} · ${c.portal_slug||'—'}</div></div>
+      return `<div class="search-result-item" data-id="${escHtml(c.id)}" onclick="toggleSearch();showSect('clients');const _id=this.dataset.id;setTimeout(()=>openClientDetail(_id),200)">
+        <div class="search-result-icon sri-client">${escHtml(ini)}</div>
+        <div class="search-result-main"><div class="search-result-name">${escHtml(name)}</div><div class="search-result-sub">${escHtml(c.assigned_psw||'Unassigned')} · ${escHtml(c.portal_slug||'\u2014')}</div></div>
       </div>`;
     }).join('');
   }
@@ -15797,9 +15797,9 @@ function runGlobalSearch(q) {
     html += '<div class="search-result-group">PSWs</div>';
     html += matchPSWs.map(p => {
       const ini = (p.name||'?').split(' ').map(w=>w[0]||'').join('').toUpperCase().slice(0,2);
-      return `<div class="search-result-item" onclick="toggleSearch();showSect('psws');setTimeout(()=>openPSWDetail('${p.id||p.name}'),200)">
-        <div class="search-result-icon sri-psw">${ini}</div>
-        <div class="search-result-main"><div class="search-result-name">${p.name}</div><div class="search-result-sub">${p.email||'No email'} · ${p.status||'active'}</div></div>
+      return `<div class="search-result-item" data-id="${escHtml(p.id||p.name)}" onclick="toggleSearch();showSect('psws');const _id=this.dataset.id;setTimeout(()=>openPSWDetail(_id),200)">
+        <div class="search-result-icon sri-psw">${escHtml(ini)}</div>
+        <div class="search-result-main"><div class="search-result-name">${escHtml(p.name)}</div><div class="search-result-sub">${escHtml(p.email||'No email')} · ${escHtml(p.status||'active')}</div></div>
       </div>`;
     }).join('');
   }
@@ -15808,7 +15808,7 @@ function runGlobalSearch(q) {
     html += '<div class="search-result-group">Visits</div>';
     html += matchVisits.map(v => `<div class="search-result-item" onclick="toggleSearch();showSect('visits')">
       <div class="search-result-icon sri-visit">✓</div>
-      <div class="search-result-main"><div class="search-result-name">${v.psw_name||'—'} → ${v.client_name||'—'}</div><div class="search-result-sub">${fmtd(v.visit_date)} · ${parseFloat(v.manual_hours_override ?? v.hours_worked ?? 0).toFixed(1)}h</div></div>
+      <div class="search-result-main"><div class="search-result-name">${escHtml(v.psw_name||'\u2014')} → ${escHtml(v.client_name||'\u2014')}</div><div class="search-result-sub">${fmtd(v.visit_date)} · ${parseFloat(v.manual_hours_override ?? v.hours_worked ?? 0).toFixed(1)}h</div></div>
     </div>`).join('');
   }
 
@@ -15816,14 +15816,14 @@ function runGlobalSearch(q) {
     html += '<div class="search-result-group">Leads</div>';
     html += matchLeads.map(l => {
       const name = ((l.first_name||'')+' '+(l.last_name||'')).trim() || l.email?.split('@')[0] || 'Lead';
-      return `<div class="search-result-item" onclick="toggleSearch();showSect('leads');setTimeout(()=>openLeadDetail('${l.id}'),200)">
+      return `<div class="search-result-item" data-id="${escHtml(l.id)}" onclick="toggleSearch();showSect('leads');const _id=this.dataset.id;setTimeout(()=>openLeadDetail(_id),200)">
         <div class="search-result-icon sri-lead">L</div>
-        <div class="search-result-main"><div class="search-result-name">${name}</div><div class="search-result-sub">${l.phone||l.email||'—'} · ${l.status||'new'}</div></div>
+        <div class="search-result-main"><div class="search-result-name">${escHtml(name)}</div><div class="search-result-sub">${escHtml(l.phone||l.email||'\u2014')} · ${escHtml(l.status||'new')}</div></div>
       </div>`;
     }).join('');
   }
 
-  if (!html) html = `<div class="search-empty">No results for "${q}"</div>`;
+  if (!html) html = `<div class="search-empty">No results for "${escHtml(q)}"</div>`;
   el.innerHTML = html;
 }
 
