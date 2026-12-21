@@ -967,6 +967,7 @@ a{color:inherit;text-decoration:none;}
   <div class="offline-banner" id="offline-banner">
     <svg width="12" height="12" viewBox="0 0 12 12" fill="none" style="display:inline;vertical-align:middle;margin-right:4px"><path d="M7 1L3 7h4l-2 4 6-6H7L9 1z" fill="currentColor"/></svg><span>You're offline. Visits will sync when back online</span>
   </div>
+  <div class="offline-banner" id="queue-banner"><span id="queue-banner-text"></span><button type="button" id="queue-banner-btn" onclick="answerHeld()" style="display:none;margin-left:auto;min-height:44px;padding:0 14px;background:none;border:1px solid currentColor;border-radius:8px;color:inherit;font:inherit;cursor:pointer;touch-action:manipulation;">Answer</button></div>
 
   <!-- LIVING HOME: greeting + day ring -->
   <div class="home-hero" id="home-hero" style="display:none;">
@@ -2051,6 +2052,10 @@ let elapsedTimer = null;
 let idleTimer = null; // Build 6
 
 // ── NETWORK STATUS ──
+// PO1. The queue is tried every 30 seconds for as long as the page is open, signed in or not, locked or not: a dead spot
+// never fires 'online', and every action carries its own sign in. Lock App clears the schedule refresh's timer, never
+// this one. With nothing waiting, or no signal, a try ends at once.
+if (!window._po1QueueTimer) window._po1QueueTimer = setInterval(() => { flushQueue(); }, 30000);
 window.addEventListener('online', () => {
   showToast('Back online', 'ok');
   updateOfflineBanner(false);
@@ -2062,6 +2067,8 @@ window.addEventListener('offline', () => {
 });
 // Refetch when tab regains focus -- keeps data fresh after HQ edits
 document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) flushQueue(); // PO1: a dead spot never fires 'online', so the app coming back tries the queue, locked or not
+  if (document.hidden && (window._queueState || {}).n) _po1ArmSync(); // PO1: in the background the page slows and may close
   if (!document.hidden && appUnlocked) {
     loadSchedule();
     loadHomeData();
@@ -2087,12 +2094,142 @@ function openQueueDB() {
     req.onerror = e => reject(e.target.error);
   });
 }
-async function queueAction(type, url, payload) {
+// PO1 (OUTSTANDING item 51). A CHECK IN OR CHECK OUT IS SAVED OR WAITING, NEVER SILENTLY LOST.
+// Measured 2026-11-03 on this page and psw-sw.js in Chromium against a fake API (BUILD_PLAN section of PO1): in a dead
+// spot, where the phone shows signal and the request never arrives, the worker answered 200 success false and the page
+// read any 200 as saved, so a check in said "Signed in" and a check out "Visit Complete, undefinedh logged" with
+// nothing on the server and nothing queued; with no signal for the whole visit, the queued checkout carried the stand
+// in id of the queued check in and was refused forever ("Active visit not found"); and a queued action the server
+// answered without saving left the queue on any 200. Now every check in and check out goes through visitSend: an
+// answer the server gave is returned as it came, no answer is queued and shown as waiting, and an action leaves the
+// queue only on success true. The worker's replayQueue keeps the same rules. No answer is no response, the worker's own
+// offline answer, or a 502, 503 or 504, which the visit routes never send themselves (the host's answer while the
+// server restarts, as on every deploy).
+function _visitNoAnswer(res, d) { return !res || (d && d.offline === true) || (res.ok && d && d.success === false && d.error === 'Offline') || ((res.status === 502 || res.status === 503 || res.status === 504) && !(d && d.success === true)); }
+// A checkout the server saved, read back from its visit row. Only /visit/checkout writes checkout_time,
+// tasks_completed, incident_notes and meds_given on a visit that already exists (server.js; HQ's edit writes none of
+// them, and HQ's manual visits are new rows with new ids), so a completed row carrying this checkout's own tasks,
+// incident notes and medicines given is this checkout saved. A visit the office closed has no checkout_time: never
+// counted as saved, so what she wrote is never thrown away (measured by the PO1 v2 review). Values are compared the
+// way the server stores them; an object's keys in any order.
+const _po1Canon = (x) => JSON.stringify(x, (k, v) => (v && typeof v === 'object' && !Array.isArray(v)) ? Object.keys(v).sort().reduce((o, kk) => { o[kk] = v[kk]; return o; }, {}) : v);
+const _po1List = (x) => (x === null || x === undefined || x === '' || x === false) ? [] : (Array.isArray(x) ? x : [x]);
+function _visitSavedBy(v, p) {
+  return !!v && (v.status === 'completed' || v.status === 'complete') && !!v.checkout_time &&
+    _po1Canon(_po1List(v.tasks_completed)) === _po1Canon(Array.isArray(p.tasks_completed) ? p.tasks_completed : []) &&
+    (v.incident_notes || null) === (p.incident_notes || null) &&
+    _po1Canon(_po1List(v.meds_given)) === _po1Canon(_po1List(p.meds_given));
+}
+// The schedule as the action's own caregiver sees it, with the action's own PIN: right after a sign out on a shared
+// phone, or after the app signed itself out, the action is still read as the caregiver who made it.
+function _visitScheduleFor(p, from) {
+  return fetch(`${API}/psw/schedule-upcoming?psw_name=${encodeURIComponent(p.psw_name || pswName)}&operator_id=${encodeURIComponent(p.operator_id || pswOperatorId)}&from_date=${from}`, { headers: { 'x-psw-pin': p.pin || pswPin } });
+}
+// A checkout whose answer was lost after the server saved it (the signal went mid request) is refused when it is sent
+// again: "Active visit not found", a 404. true only when the visit list, 31 days back so a live in visit is found,
+// shows this visit saved by this checkout; anything else, no answer included, is false, and the action is held.
+async function _visitAlreadyClosed(action) {
+  try {
+    const p = action.payload || {};
+    const from = new Date(new Date(action.queued_at || Date.now()).getTime() - 31 * 86400000).toLocaleDateString('en-CA', { timeZone: 'America/Toronto' });
+    const res = await _visitScheduleFor(p, from);
+    const d = await res.json();
+    const id = String(p.visit_id);
+    return !!(d && d.success === true && (d.completed_visits || []).some(v => String(v.id) === id && _visitSavedBy(v, p)));
+  } catch (e) { return false; }
+}
+const _visitLostAnswer = (action, status) => action.type === 'checkout' && status === 404;
+// The stand in ids whose check ins have landed, by the page or the worker, kept so a checkout queued later still finds
+// its visit (the PO1 v2 review: the check in landed, the next schedule read failed, and the checkout went out with the
+// stand in id). Ids only, the last 20.
+function _po1Landed() { try { return JSON.parse(localStorage.getItem('psw_po1_landed') || '{}') || {}; } catch (e) { return {}; } }
+function _po1NoteLanded(map) {
+  const ks = Object.keys(map || {}); if (!ks.length) return;
+  const m = _po1Landed(); for (const k of ks) m[k] = map[k];
+  const keep = Object.keys(m).slice(-20), out = {}; for (const k of keep) out[k] = m[k];
+  try { localStorage.setItem('psw_po1_landed', JSON.stringify(out)); } catch (e) {}
+  if (activeVisit && map[String(activeVisit.id)] !== undefined) activeVisit.id = map[String(activeVisit.id)];
+}
+// An action still holding a stand in id whose check in is no longer waiting: its real id from the landed list, else
+// from the server's visit in progress for that caregiver and that client. null while there is no answer (it waits);
+// false when the server answers and shows no such visit (it is held, with that said).
+async function _visitResolveStandIn(action) {
+  const p = action.payload || {}, sid = String(p.visit_id || '');
+  const m = _po1Landed(); if (m[sid] !== undefined) return m[sid];
+  try {
+    const res = await _visitScheduleFor(p, new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }));
+    const d = await res.json().catch(() => null);
+    if (_visitNoAnswer(res, d) || !d || d.success !== true) return null;
+    const v = d.active_visit, lv = action.local_visit;
+    return (v && lv && v.client_name === lv.client_name) ? v.id : false;
+  } catch (e) { return null; }
+}
+// One send of a check in or checkout. No answer comes back as noAnswer, and the caller queues it as its own no signal
+// path does; an answer the server gave comes back as it came.
+async function visitSend(url, payload) {
+  let res = null, d = null;
+  try {
+    res = await fetch(url, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+    d = await res.json().catch(() => null);
+  } catch (e) { res = null; }
+  if (_visitNoAnswer(res, d)) return { noAnswer: true };
+  return { noAnswer: false, res, d: d || {} };
+}
+// The minute shown on her screen for a waiting sign in. Shown only: no queued action states a time from this phone's
+// clock, which the server would compare with its own (BUILD_PROMPT V7.12). Which time a queued action carries is
+// Section 2 of item 51.
+function _visitTapHM() { return new Date().toLocaleTimeString('en-CA', { timeZone: 'America/Toronto', hour: '2-digit', minute: '2-digit', hour12: false }); }
+function _visitHoursText(d) { const h = Number(d && d.hours_worked); return Number.isFinite(h) && d.hours_worked !== null && d.hours_worked !== '' ? h + 'h logged.' : 'Visit saved.'; }
+function _queueAll() {
+  return openQueueDB().then(db => new Promise((ok) => { const r = db.transaction('actions', 'readonly').objectStore('actions').getAll(); r.onsuccess = () => ok((r.result || []).sort((a, b) => a.id - b.id)); r.onerror = () => ok([]); })).catch(() => []);
+}
+function _queueWrite(fn) {
+  return openQueueDB().then(db => new Promise((ok) => { const tx = db.transaction('actions', 'readwrite'); fn(tx.objectStore('actions')); tx.oncomplete = () => ok(true); tx.onerror = () => ok(false); })).catch(() => false);
+}
+// What a held action keeps of the server's answer: the fields its question reads, never the whole body.
+const _PO1_KEEP = ['requires_override', 'requires_time_reason', 'distance_m', 'radius_m', 'reference_source', 'reference_time', 'time_negotiable', 'variance_min', 'allowed_reasons', 'sub_8_min', 'minutes_worked', 'warning', 'stated_time_rejected'];
+function _visitAnswer(res, d) { const b = {}; for (const k of _PO1_KEEP) if (d && d[k] !== undefined) b[k] = d[k]; return { status: res ? res.status : 0, error: (d && d.error) || '', requires_override: !!(d && d.requires_override), requires_time_reason: !!(d && d.requires_time_reason), sub_8_min: !!(d && d.sub_8_min), body: b }; }
+function _visitIncidentOnly(p) { return { psw_name: p.psw_name, pin: p.pin, operator_id: p.operator_id, visit_id: p.visit_id, incident_notes: p.incident_notes, incident_only: true }; }
+// The worker tries the queue when the page cannot: asked again whenever the app goes to the background with actions
+// waiting, since a page in the background is slowed, then frozen, then may be closed.
+function _po1ArmSync() { try { if ('serviceWorker' in navigator && 'SyncManager' in window) navigator.serviceWorker.ready.then(r => r.sync.register('proximity-queue')).catch(() => {}); } catch (e) {} }
+// What the queue holds, kept in memory for loadSchedule: a check in still waiting is her visit until it lands, and a
+// visit whose checkout is waiting is over on this phone, whatever the server still shows. Only a check in of the
+// caregiver signed in is ever shown as her visit.
+window._queueState = { n: 0, held: null, checkin: null, checkout: [] };
+async function refreshQueueState() {
+  const all = await _queueAll();
+  const ci = all.find(a => a.type === 'checkin' && a.local_visit && a.payload && a.payload.psw_name === pswName);
+  window._queueState = { n: all.length, held: all.find(a => a.held) || null, checkin: ci ? ci.local_visit : null,
+    checkout: all.filter(a => a.type === 'checkout').map(a => String(a.payload && a.payload.visit_id)) };
+  updateQueueBanner();
+  return window._queueState;
+}
+function visitFromServer(v) {
+  const q = window._queueState || {};
+  const out = q.checkout || [];
+  if (v && out.includes(String(v.id))) return null;
+  if (!v && q.checkin && !out.includes(String(q.checkin.id))) return q.checkin;
+  return v || null;
+}
+function updateQueueBanner() {
+  const b = document.getElementById('queue-banner'); if (!b) return;
+  const q = window._queueState || {};
+  const t = document.getElementById('queue-banner-text'), btn = document.getElementById('queue-banner-btn');
+  if (!q.n) { b.classList.remove('show'); return; }
+  if (t) t.textContent = q.held ? 'A visit waiting to send needs your answer.' : (q.n + ' visit' + (q.n > 1 ? 's' : '') + ' waiting to send. It sends by itself when the signal is back.');
+  if (btn) btn.style.display = q.held ? 'inline-block' : 'none';
+  b.classList.add('show');
+}
+async function queueAction(type, url, payload, localVisit) {
   try {
     const db = await openQueueDB();
     const tx = db.transaction('actions', 'readwrite');
-    tx.objectStore('actions').add({ type, url, payload, queued_at: new Date().toISOString() });
+    const _row = { type, url, payload, queued_at: new Date().toISOString() };
+    if (localVisit) { _row.local_id = localVisit.id; _row.local_visit = localVisit; }
+    tx.objectStore('actions').add(_row);
     await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
+    refreshQueueState();
     // Register background sync if supported
     if ('serviceWorker' in navigator && 'SyncManager' in window) {
       const reg = await navigator.serviceWorker.ready;
@@ -2100,46 +2237,127 @@ async function queueAction(type, url, payload) {
     }
   } catch (e) { console.error('queueAction failed:', e); }
 }
+// PO1. In the order queued; stops at no answer (keeping the order) and at an action held for her answer. Called when
+// the phone says it is back online, every 30 seconds whether the app is locked or not (each action carries its own
+// PIN), and when the app comes back to the front, because in a dead spot the phone never says it went offline, so it
+// never says it came back.
+let _flushing = false;
 async function flushQueue() {
-  try {
-    const db = await openQueueDB();
-    const tx = db.transaction('actions', 'readwrite');
-    const store = tx.objectStore('actions');
-    const all = await new Promise((res, rej) => {
-      const req = store.getAll();
-      req.onsuccess = e => res(e.target.result || []);
-      req.onerror = rej;
-    });
-    if (!all.length) return;
-    let flushed = 0;
+  if (_flushing) return;
+  _flushing = true;
+  let flushed = 0;
+  const _run = async () => {
+    const all = await _queueAll();
+    const ids = {}; // stand in id to real id, for the actions read before the check in landed
     for (const action of all) {
+      if (action.held) {
+        // held by the worker, perhaps for a checkout the server had already saved: cleared only when its visit shows it
+        if (_visitLostAnswer(action, action.answer && action.answer.status) && await _visitAlreadyClosed(action)) { await _queueWrite(s => s.delete(action.id)); flushed++; continue; }
+        break;
+      }
+      if (action.payload && ids[action.payload.visit_id]) { action.payload.visit_id = ids[action.payload.visit_id]; await _queueWrite(s => s.put(action)); }
+      if (String((action.payload && action.payload.visit_id) || '').startsWith('queued-')) {
+        const real = await _visitResolveStandIn(action);
+        if (real === null) break; // no answer yet: it waits
+        if (real === false) { action.held = true; action.answer = _visitAnswer(null, { error: 'your sign in for this visit is not on the office system' }); await _queueWrite(s => s.put(action)); showToast('A waiting visit needs your answer. Tap Answer on Home.', 'warn'); break; }
+        action.payload.visit_id = real; await _queueWrite(s => s.put(action));
+      }
+      let res = null, d = null;
       try {
-        const res = await fetch(action.url, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(action.payload)
-        });
-        if (res.ok) {
-          const delTx = db.transaction('actions', 'readwrite');
-          delTx.objectStore('actions').delete(action.id);
-          flushed++;
+        res = await fetch(action.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action.payload) });
+        d = await res.json().catch(() => null);
+      } catch { res = null; }
+      // still no signal, or the server's limiter answered and did nothing: stop, keep the order, try again later
+      if (_visitNoAnswer(res, d) || res.status === 429) break;
+      if (_visitLostAnswer(action, res.status) && await _visitAlreadyClosed(action)) { await _queueWrite(s => s.delete(action.id)); flushed++; continue; }
+      if (res.ok && d && d.success === true) {
+        await _queueWrite(s => s.delete(action.id));
+        if (action.type === 'checkin' && action.local_id && d.visit_id) {
+          ids[action.local_id] = d.visit_id; _po1NoteLanded({ [action.local_id]: d.visit_id });
+          const rest = await _queueAll();
+          for (const a of rest) if (a.payload && a.payload.visit_id === action.local_id) { a.payload.visit_id = d.visit_id; await _queueWrite(s => s.put(a)); }
         }
-      } catch {}
+        flushed++;
+        continue;
+      }
+      // the checkout is saved and its incident report is not: the report alone is sent next, in this pass
+      if (action.type === 'checkout' && res.status === 500 && d && d.incident_failed === true && d.checkout_completed === true) {
+        action.type = 'incident'; action.payload = _visitIncidentOnly(action.payload); await _queueWrite(s => s.put(action));
+        all.push(action); // counted once, when the report lands, so one visit never reads as two sent
+        continue;
+      }
+      action.held = true;
+      action.answer = _visitAnswer(res, d);
+      await _queueWrite(s => s.put(action));
+      showToast('A waiting visit needs your answer. Tap Answer on Home.', 'warn');
+      break;
     }
-    if (flushed > 0) {
-      showToast(`${flushed} queued visit${flushed > 1 ? 's' : ''} synced ✓`, 'ok');
-      await loadSchedule();
-      loadHomeData();
-    }
-  } catch (e) { console.error('flushQueue failed:', e); }
-}
-// Listen for SW queue replayed message
-navigator.serviceWorker?.addEventListener('message', e => {
-  if (e.data?.type === 'QUEUE_REPLAYED') {
-    loadSchedule();
-    loadHomeData();
-    showToast('Offline visits synced ✓', 'ok');
+  };
+  // One replayer at a time, this page or the worker, by the same lock name, so no action is sent twice.
+  try { if (navigator.locks) await navigator.locks.request('proximity-queue', _run); else await _run(); }
+  catch (e) { console.error('flushQueue failed:', e); }
+  _flushing = false;
+  await refreshQueueState();
+  if (flushed > 0) {
+    showToast(`${flushed} waiting visit${flushed > 1 ? 's' : ''} sent ✓`, 'ok');
+    if (appUnlocked) { await loadSchedule(); loadHomeData(); }
   }
+}
+// PO1. The first held action, answered the way it would have been online: the location or arrival question for a
+// check in, the location reason or the under 8 minute question for a checkout. Anything else the server refused is
+// shown in its own words: she may send it again now (a refusal can pass, as a database error does), or, only after the
+// office has the visit, remove it from this phone.
+async function answerHeld() {
+  const all = await _queueAll();
+  const a = all.find(x => x.held);
+  if (!a) { updateQueueBanner(); return; }
+  const ans = a.answer || {}, body = ans.body || {};
+  const resend = async (extra) => { a.payload = Object.assign({}, a.payload, extra); delete a.held; delete a.answer; await _queueWrite(s => s.put(a)); await flushQueue(); };
+  if (a.type === 'checkin' && (ans.requires_override || ans.requires_time_reason)) {
+    showVisitGate(body, async (gate) => {
+      const extra = {};
+      if (gate && gate.geofenceAck) { extra.geofence_override_ack = true; if (gate.geofenceReason) extra.geofence_override_reason = gate.geofenceReason; }
+      if (gate && gate.varianceReason) { extra.time_variance_ack = true; extra.variance_reason = gate.varianceReason; }
+      await resend(extra);
+    });
+    return;
+  }
+  if (a.type === 'checkout' && ans.requires_override) {
+    showGeofenceWarn('checkout', body.distance_m, async (reason) => { const extra = { geofence_override_ack: true }; if (reason) extra.geofence_override_reason = reason; await resend(extra); });
+    return;
+  }
+  if (a.type === 'checkout' && ans.sub_8_min) {
+    if (window.confirm((body.warning || 'This visit is under 8 minutes.') + '\n\nTap OK to check out anyway. This visit will be flagged for review.')) await resend({ force_checkout: true });
+    return;
+  }
+  if (a.type === 'checkout' && body.stated_time_rejected && a.payload && a.payload.stated_time_out) {
+    // the leave time she typed is refused (a visit that waited from its sign in starts when that sign in lands, Section
+    // 2), so the same send is refused again: she can send her sign out without it, and give the office the time.
+    if (window.confirm('Your waiting sign out was not accepted: ' + (ans.error || 'the leave time you typed') + '\n\nTap OK to send it without the leave time you typed. Tell your office the time you left, so they can set it.')) {
+      const p = Object.assign({}, a.payload); delete p.stated_time_out; a.payload = p; await resend({}); return;
+    }
+  }
+  const what = a.type === 'checkin' ? 'sign in' : (a.type === 'incident' ? 'incident report' : 'sign out');
+  const words = ans.status >= 500 ? 'the office system could not save it just now' : (ans.error || ('answer ' + ans.status));
+  if (window.confirm('Your waiting ' + what + ' was not accepted: ' + words + '.\n\nTap OK to send it again now.')) { await resend({}); return; }
+  if (window.confirm('Remove your waiting ' + what + ' from this phone?\n\nCall your office with the visit details first. Tap OK only after the office has it.')) {
+    await _queueWrite(s => s.delete(a.id));
+    await refreshQueueState();
+    await loadSchedule();
+  }
+}
+// PO1. The worker's replay, told as it went: a toast only for what it sent or held, never "synced" for a pass that sent
+// nothing (the old toast told her every pass had synced her visits; the PO1 v2 review saw it with the visit still
+// waiting). A check in it landed gives her visit its real id here too, so the checkout after it finds the visit.
+navigator.serviceWorker?.addEventListener('message', async e => {
+  if (e.data?.type !== 'QUEUE_REPLAYED') return;
+  const r = e.data.po1 || {};
+  _po1NoteLanded(r.landed || {});
+  await refreshQueueState();
+  if (r.sent > 0) {
+    showToast(`${r.sent} waiting visit${r.sent > 1 ? 's' : ''} sent ✓`, 'ok');
+    if (appUnlocked) { loadSchedule(); loadHomeData(); }
+  } else if (r.held) showToast('A waiting visit needs your answer. Tap Answer on Home.', 'warn');
 });
 
 // ── BUILD 2: GPS GEOFENCING (HAVERSINE) ──
@@ -2457,7 +2675,7 @@ function hydrateFromCache(){
     var sched = getCachedPSWData('sched', 24*60*60*1000); // up to 24h old, still better than blank
     if (sched && sched.success) {
       scheduleData = sched;
-      activeVisit = sched.active_visit || null;
+      activeVisit = visitFromServer(sched.active_visit || null); // PO1
       try { updateShiftUI(); } catch(e){}
       try { renderWeek(); } catch(e){}
       try { renderAvailableShifts(); } catch(e){}
@@ -2503,6 +2721,7 @@ function unlockApp() {
   // Show offline banner if already offline
   if (!navigator.onLine) updateOfflineBanner(true);
   hydrateFromCache(); // Pass 1: paint last-known data INSTANTLY, before network returns
+  refreshQueueState().then(() => flushQueue()); // PO1: what waits from before, shown and tried
   fetchPSWEmail();
   loadAll();
   // Route map fix: invalidate once home is visible and the map is built (prevents blank map after unlock)
@@ -2569,7 +2788,7 @@ async function loadSchedule() {
       SUPA_URL = (d.supabase.url || '').trim(); SUPA_ANON = (d.supabase.anon_key || '').trim();
       initPSWRealtime();
     }
-    activeVisit = d.active_visit || null;
+    activeVisit = visitFromServer(d.active_visit || null); // PO1: a waiting check in or checkout is the truth on this phone
     updateShiftUI();
     renderWeek();
     renderAvailableShifts(); // Build 7
@@ -3301,12 +3520,14 @@ async function doCheckIn() {
 
   // Offline path, Build 1
   if (!navigator.onLine) {
+    // PO1: the stand in id goes into the queue with it, so the checkout after it can be found once it lands.
+    const _lv = { id: 'queued-' + Date.now(), client_name: clientName, time_in: _visitTapHM(), checkin_time: new Date().toISOString() };
     await queueAction('checkin', `${API}/visit/checkin`, {
       psw_name: pswName, pin: pswPin, operator_id: pswOperatorId,
       client_name: clientName, latitude, longitude, within_range
-    });
+    }, _lv);
     // Store optimistic active visit locally
-    activeVisit = { id: 'queued-' + Date.now(), client_name: clientName, time_in: new Date().toTimeString().slice(0,5), checkin_time: new Date().toISOString() };
+    activeVisit = _lv;
     updateShiftUI(); renderWeek(); loadHomeData();
     haptic(200); // Build 3
     showToast('Queued, will sync when back online', 'warn');
@@ -3678,20 +3899,30 @@ async function confirmCheckin() {
   document.getElementById('checkin-confirm-overlay').style.display = 'none';
   const directivesAcknowledged = !!(window._directivesRequired && document.getElementById('cc-ack-checkbox')?.checked);
 
-  // Offline path -- queue after directives acknowledged
+  // PO1. No signal, or a dead spot (below): queued with a stand in visit id the queue maps to the real one when it
+  // lands, so the checkout after it can be found. A queued check in sends no time_gate_supported: it reaches the
+  // server late, and the server then records the arrival variance without asking her to explain a lateness the
+  // queue made (server.js, Section B: a portal that does not send it is never blocked). behind: the signal is fine
+  // and an earlier action is still waiting, so this one goes after it.
+  const _queuedCheckin = async (body, behind) => {
+    const lv = { id: 'queued-' + Date.now(), client_name: clientName, time_in: _visitTapHM(), checkin_time: new Date().toISOString() };
+    const q = Object.assign({}, body); delete q.time_gate_supported;
+    await queueAction('checkin', `${API}/visit/checkin`, q, lv);
+    activeVisit = lv;
+    updateShiftUI(); renderWeek(); loadHomeData();
+    haptic(200);
+    showToast(behind ? 'Your sign in is waiting to send, after an earlier visit' : 'No signal. Your sign in is waiting to send', 'warn');
+    injectClientChecklistTasks(clientName);
+    showSect('checklist');
+    if (btn) { btn.textContent = 'Sign In Now'; btn.disabled = false; }
+    if (behind) flushQueue();
+  };
   if (!navigator.onLine) {
-    await queueAction('checkin', `${API}/visit/checkin`, {
+    await _queuedCheckin({
       psw_name: pswName, pin: pswPin, operator_id: pswOperatorId,
       client_name: clientName, latitude, longitude, within_range,
       directives_acknowledged: directivesAcknowledged
     });
-    activeVisit = { id: 'queued-' + Date.now(), client_name: clientName, time_in: new Date().toTimeString().slice(0,5), checkin_time: new Date().toISOString() };
-    updateShiftUI(); renderWeek(); loadHomeData();
-    haptic(200);
-    showToast('Queued -- syncs when back online', 'warn');
-    injectClientChecklistTasks(clientName);
-    showSect('checklist');
-    if (btn) { btn.textContent = 'Sign In Now'; btn.disabled = false; }
     return;
   }
 
@@ -3703,11 +3934,10 @@ async function confirmCheckin() {
     if (gate && gate.geofenceAck) { body.geofence_override_ack = true; if (gate.geofenceReason) body.geofence_override_reason = gate.geofenceReason; }
     if (gate && gate.varianceReason) { body.time_variance_ack = true; body.variance_reason = gate.varianceReason; }
     try {
-      const res = await fetch(`${API}/visit/checkin`, {
-        method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify(body)
-      });
-      const d = await res.json();
+      if (!gate && (await _queueAll()).length) { await _queuedCheckin(body, true); return; } // PO1: in order, behind what waits
+      const _s = await visitSend(`${API}/visit/checkin`, body);
+      if (_s.noAnswer) { await _queuedCheckin(body); return; } // PO1: a dead spot, queued as no signal is
+      const res = _s.res, d = _s.d;
       if (res.status === 409 && (d.requires_override || d.requires_time_reason)) {
         showVisitGate(d, _doCheckin);
         if (btn) { btn.textContent = 'Sign In Now'; btn.disabled = false; }
@@ -4031,30 +4261,62 @@ async function doCheckOut() {
     if (_coPos.coords.accuracy) payload.accuracy = _coPos.coords.accuracy;
   } catch(_) {}
 
-  // Offline path, Build 1
-  if (!navigator.onLine) {
-    await queueAction('checkout', `${API}/visit/checkout`, payload);
+  // PO1. No signal, or a dead spot (visitSend below): the checkout waits in the queue and the screen says it is
+  // waiting, never "Visit Complete". It carries only what she typed: no time is stated for her from this phone's clock
+  // (BUILD_PROMPT V7.12; which time a queued action carries is Section 2). A stand in visit id goes with the visit's
+  // client, so the queue can find the real visit if its check in has landed. behind: the signal is fine and an earlier
+  // action is still waiting, or her visit has no real id on this phone yet.
+  const _queueCheckout = async (p, behind) => {
+    const q = Object.assign({}, p);
+    const _lv = String(q.visit_id || '').startsWith('queued-') && activeVisit ? { id: activeVisit.id, client_name: activeVisit.client_name } : null;
+    await queueAction('checkout', `${API}/visit/checkout`, q, _lv);
     closeCheckout();
     activeVisit = null;
     stopElapsed(); resetChecklist(); updateShiftUI();
     haptic([100, 50, 100]); // Build 3
-    document.getElementById('success-title').textContent = 'Visit Queued';
-    document.getElementById('success-msg').textContent = 'No signal, visit will sync automatically when back online.';
+    document.getElementById('success-title').textContent = 'Sign Out Waiting To Send';
+    document.getElementById('success-msg').textContent = behind ? 'Your sign out is saved on this phone and sends right after your earlier visit.' : 'No signal. Your sign out is saved on this phone and sends by itself when the signal is back.';
     // Part B: the overlay is shared, so clear any incident refile state from a
     // previous failed checkout before showing a normal success.
     resetIncidentRefileUI();
     document.getElementById('success-overlay').classList.add('show');
     btn.textContent = 'Check Out + Submit Visit'; btn.disabled = false;
+    if (behind) flushQueue();
+  };
+  if (!navigator.onLine) {
+    await _queueCheckout(payload);
     return;
   }
 
+  // PO1. "Active visit not found" (404) for a checkout she just sent may mean it was saved and its answer lost: the
+  // browser itself sends a POST again when a connection it reused drops before any answer, and that second send
+  // finds the visit already closed. Measured in Chromium (the harness's H15, H25 and H26). Saved, if the visit shows
+  // this checkout saved: said so, never shown as an error. Every send of this checkout reads its answer through this:
+  // the first, the one after the location question and the one after the under 8 minute question.
+  const _savedAfterLost = async (p, r) => {
+    if (!(_visitLostAnswer({ type: 'checkout' }, r.status) && await _visitAlreadyClosed({ payload: p, queued_at: new Date().toISOString() }))) return false;
+    closeCheckout();
+    window._lastVisitId = p.visit_id || null;
+    window._lastVisitMeta = activeVisit ? `${activeVisit.client_name} · ${activeVisit.time_in || ''}` : '';
+    activeVisit = null;
+    stopElapsed(); resetChecklist(); updateShiftUI();
+    haptic([100, 50, 100]);
+    document.getElementById('success-title').textContent = 'Visit Complete';
+    document.getElementById('success-msg').textContent = 'Visit saved.';
+    resetIncidentRefileUI();
+    document.getElementById('success-overlay').classList.add('show');
+    await loadSchedule(); loadHomeData();
+    btn.textContent = 'Check Out + Submit Visit'; btn.disabled = false;
+    return true;
+  };
+
   // Online path
   try {
-    const res = await fetch(`${API}/visit/checkout`, {
-      method: 'POST', headers: {'Content-Type':'application/json'},
-      body: JSON.stringify(payload)
-    });
-    const d = await res.json();
+    if (String(payload.visit_id || '').startsWith('queued-') || (await _queueAll()).length) { await _queueCheckout(payload, true); return; } // PO1: in order
+    const _s0 = await visitSend(`${API}/visit/checkout`, payload);
+    if (_s0.noAnswer) { await _queueCheckout(payload); return; } // PO1: a dead spot
+    const res = _s0.res, d = _s0.d;
+    if (await _savedAfterLost(payload, res)) return; // PO1: saved, its answer lost
 
     // B2: out of range on sign out. Warn, capture optional reason, then proceed.
     if (res.status === 409 && d.requires_override) {
@@ -4064,11 +4326,10 @@ async function doCheckOut() {
         const p = { ...window._gfCheckoutPayload, geofence_override_ack: true };
         if (reason) p.geofence_override_reason = reason;
         try {
-          const r2 = await fetch(`${API}/visit/checkout`, {
-            method: 'POST', headers: {'Content-Type':'application/json'},
-            body: JSON.stringify(p)
-          });
-          const d2 = await r2.json();
+          const _s2 = await visitSend(`${API}/visit/checkout`, p);
+          if (_s2.noAnswer) { await _queueCheckout(p); return; } // PO1
+          const r2 = _s2.res, d2 = _s2.d;
+          if (await _savedAfterLost(p, r2)) return; // PO1: saved, its answer lost
           if (handleIncidentFailedCheckout(d2, p)) return;
           if (!r2.ok) throw new Error(d2.error || 'Checkout failed');
           closeCheckout();
@@ -4078,7 +4339,7 @@ async function doCheckOut() {
           stopElapsed(); resetChecklist(); updateShiftUI();
           haptic([100, 50, 100]);
           document.getElementById('success-title').textContent = 'Visit Complete';
-          document.getElementById('success-msg').textContent = `${d2.hours_worked}h logged. Family notified with care summary.`;
+          document.getElementById('success-msg').textContent = `${_visitHoursText(d2)} Family notified with care summary.`;
           // Part B: the overlay is shared, so clear any incident refile state from a
           // previous failed checkout before showing a normal success.
           resetIncidentRefileUI();
@@ -4094,11 +4355,10 @@ async function doCheckOut() {
       btn.textContent = 'Check Out + Submit Visit'; btn.disabled = false;
       const confirmed = window.confirm(d.warning + '\n\nTap OK to check out anyway. This visit will be flagged for review.');
       if (!confirmed) return;
-      const res2 = await fetch(`${API}/visit/checkout`, {
-        method: 'POST', headers: {'Content-Type':'application/json'},
-        body: JSON.stringify({ ...payload, force_checkout: true })
-      });
-      const d2 = await res2.json();
+      const _s3 = await visitSend(`${API}/visit/checkout`, { ...payload, force_checkout: true });
+      if (_s3.noAnswer) { await _queueCheckout({ ...payload, force_checkout: true }); return; } // PO1
+      const res2 = _s3.res, d2 = _s3.d;
+      if (await _savedAfterLost({ ...payload, force_checkout: true }, res2)) return; // PO1: saved, its answer lost
       if (handleIncidentFailedCheckout(d2, payload)) { btn.textContent = 'Check Out + Submit Visit'; btn.disabled = false; return; }
       if (!res2.ok) throw new Error(d2.error || 'Checkout failed');
       closeCheckout();
@@ -4109,7 +4369,7 @@ async function doCheckOut() {
       window._lastVisitMeta = activeVisit ? `${activeVisit.client_name} · ${activeVisit.time_in || '—'}` : '';
       activeVisit = null;
       document.getElementById('success-title').textContent = 'Visit Complete';
-      document.getElementById('success-msg').textContent = `${d2.hours_worked}h logged. Flagged for coordinator review (under 8 min).`;
+      document.getElementById('success-msg').textContent = `${_visitHoursText(d2)} Flagged for coordinator review (under 8 min).`;
       // Part B: the overlay is shared, so clear any incident refile state from a
       // previous failed checkout before showing a normal success.
       resetIncidentRefileUI();
@@ -4128,7 +4388,7 @@ async function doCheckOut() {
     stopElapsed(); resetChecklist(); updateShiftUI();
     haptic([100, 50, 100]); // Build 3
     document.getElementById('success-title').textContent = 'Visit Complete';
-    document.getElementById('success-msg').textContent = `${d.hours_worked}h logged. Family notified with care summary.`;
+    document.getElementById('success-msg').textContent = `${_visitHoursText(d)} Family notified with care summary.`;
     // Part B: the overlay is shared, so clear any incident refile state from a
     // previous failed checkout before showing a normal success.
     resetIncidentRefileUI();

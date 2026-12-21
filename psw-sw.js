@@ -53,10 +53,17 @@ self.addEventListener('fetch', e => {
   if (url.protocol !== 'http:' && url.protocol !== 'https:') return;
 
   // Always hit network for Railway API calls
+  // PO1 (OUTSTANDING item 51). A WRITE THAT COULD NOT BE SENT IS NEVER ANSWERED AS A 200. A dead spot, where the
+  // phone shows signal and nothing gets through, used to answer a check in or check out with a 200, and the portal
+  // read any 200 as saved: it said "Signed in" or "Visit Complete" and nothing reached the server. A write that
+  // fails now answers 503 with offline true, so the portal queues it. A read keeps the 200 and success false that
+  // P6 measured every reader against; offline true is added to it and changes nothing for them.
   if (url.hostname === 'proximity-agent-production.up.railway.app') {
+    const _po1Write = e.request.method !== 'GET' && e.request.method !== 'HEAD';
     e.respondWith(
       fetch(e.request).catch(() =>
-        new Response(JSON.stringify({ success: false, error: 'Offline' }), {
+        new Response(JSON.stringify({ success: false, error: 'Offline', offline: true }), {
+          status: _po1Write ? 503 : 200,
           headers: { 'Content-Type': 'application/json' }
         })
       )
@@ -103,34 +110,83 @@ self.addEventListener('fetch', e => {
 // ── BACKGROUND SYNC — offline queue replay ──
 self.addEventListener('sync', e => {
   if (e.tag === 'proximity-queue') {
-    e.waitUntil(replayQueue());
+    // PO1: a pass that stopped with actions still waiting (a dead spot) fails the sync, so the browser tries it again
+    // later by itself; a pass that ended, or its last chance, succeeds.
+    e.waitUntil(replayQueue().then((r) => { if (r && r.waiting && !e.lastChance) throw new Error('PO1: actions still waiting'); }));
   }
 });
 
+// PO1 (OUTSTANDING item 51). THE SAME RULES AS THE PAGE'S flushQueue, so a visit replayed with the app closed is
+// treated exactly as one replayed with it open. In the order queued. An action leaves the queue only when the server
+// answers success true: res.ok alone deleted a checkout the server answered "under 8 minutes, not saved" with a 200.
+// A check in queued with no signal carries a stand in visit id; once it lands, every later action holding that id
+// takes the real one, so the checkout after it can be found, and the page is told the real id. An action still holding
+// a stand in id whose check in is not waiting here is left for the page, which can read the server's visit. No answer
+// stops the pass, keeping the order: no response, this worker's own offline answer, or a 502, 503 or 504, which the
+// visit routes never send themselves (the host's answer while the server restarts); the server's rate limiter (429)
+// did nothing either. A checkout the server saved whose incident report did not (500, incident_failed and
+// checkout_completed) becomes the incident report alone, sent again with incident_only, which writes nothing else.
+// Any other answer holds the action for the caregiver, with the server's own words, and stops the pass: only the page
+// can ask her the question it needs (a location reason, an under 8 minute visit), never this worker.
+function _po1NoAnswer(res, d) { return !res || (d && d.offline === true) || (res.ok && d && d.success === false && d.error === 'Offline') || ((res.status === 502 || res.status === 503 || res.status === 504) && !(d && d.success === true)); }
+function _po1Store(db, fn) { return new Promise((ok) => { const tx = db.transaction('actions', 'readwrite'); fn(tx.objectStore('actions')); tx.oncomplete = () => ok(true); tx.onerror = () => ok(false); }); }
+// What a held action keeps of the server's answer: the fields its question reads, never the whole body.
+const _PO1_KEEP = ['requires_override', 'requires_time_reason', 'distance_m', 'radius_m', 'reference_source', 'reference_time', 'time_negotiable', 'variance_min', 'allowed_reasons', 'sub_8_min', 'minutes_worked', 'warning', 'stated_time_rejected'];
+function _po1Answer(res, d) { const b = {}; for (const k of _PO1_KEEP) if (d && d[k] !== undefined) b[k] = d[k]; return { status: res ? res.status : 0, error: (d && d.error) || '', requires_override: !!(d && d.requires_override), requires_time_reason: !!(d && d.requires_time_reason), sub_8_min: !!(d && d.sub_8_min), body: b }; }
+// The checkout's incident report alone, for incident_only: the visit itself is saved.
+function _po1IncidentOnly(p) { return { psw_name: p.psw_name, pin: p.pin, operator_id: p.operator_id, visit_id: p.visit_id, incident_notes: p.incident_notes, incident_only: true }; }
+// One replayer at a time, this worker or the page, by the same lock name, so no action is sent twice.
 async function replayQueue() {
+  if (self.navigator && navigator.locks) return navigator.locks.request('proximity-queue', _po1Replay);
+  return _po1Replay();
+}
+async function _po1Replay() {
   const db = await openQueueDB();
-  const tx = db.transaction('actions', 'readwrite');
-  const store = tx.objectStore('actions');
-  const all = await getAllFromStore(store);
+  const all = (await getAllFromStore(db.transaction('actions', 'readonly').objectStore('actions'))).sort((a, b) => a.id - b.id);
+  const ids = {}; // stand in id to real id, for the actions read before the check in landed
+  const r = { sent: 0, held: false, waiting: false, landed: {} };
 
   for (const action of all) {
+    if (action.held) { r.held = true; break; }
+    if (action.payload && ids[action.payload.visit_id]) { action.payload.visit_id = ids[action.payload.visit_id]; await _po1Store(db, (s) => s.put(action)); }
+    if (String((action.payload && action.payload.visit_id) || '').startsWith('queued-')) { r.waiting = true; break; } // the page finds it
+    let res = null, d = null;
     try {
-      const res = await fetch(action.url, {
+      res = await fetch(action.url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(action.payload)
       });
-      if (res.ok) {
-        const delTx = db.transaction('actions', 'readwrite');
-        delTx.objectStore('actions').delete(action.id);
+      d = await res.json().catch(() => null);
+    } catch (err) { res = null; }
+    // still no signal, or the server's limiter answered and did nothing: stop, keep the order, try again later
+    if (_po1NoAnswer(res, d) || res.status === 429) { r.waiting = true; break; }
+    if (res.ok && d && d.success === true) {
+      await _po1Store(db, (s) => s.delete(action.id));
+      if (action.type === 'checkin' && action.local_id && d.visit_id) {
+        ids[action.local_id] = d.visit_id; r.landed[action.local_id] = d.visit_id;
+        const rest = await getAllFromStore(db.transaction('actions', 'readonly').objectStore('actions'));
+        for (const a of rest) if (a.payload && a.payload.visit_id === action.local_id) { a.payload.visit_id = d.visit_id; await _po1Store(db, (s) => s.put(a)); }
       }
-    } catch (err) {
-      // Still offline — leave in queue
+      r.sent++;
+      continue;
     }
+    if (action.type === 'checkout' && res.status === 500 && d && d.incident_failed === true && d.checkout_completed === true) {
+      action.type = 'incident'; action.payload = _po1IncidentOnly(action.payload); await _po1Store(db, (s) => s.put(action));
+      all.push(action); // the visit is saved; its incident report is sent next, in this pass, and counted when it lands
+      continue;
+    }
+    action.held = true;
+    action.answer = _po1Answer(res, d);
+    await _po1Store(db, (s) => s.put(action));
+    r.held = true;
+    break;
   }
 
+  // PO1: what this pass did, so an open page toasts only what it sent or held, never "synced" for a pass that sent nothing.
   const clients = await self.clients.matchAll({ type: 'window' });
-  clients.forEach(c => c.postMessage({ type: 'QUEUE_REPLAYED' }));
+  clients.forEach(c => c.postMessage({ type: 'QUEUE_REPLAYED', po1: r }));
+  return r;
 }
 
 // ── PUSH NOTIFICATIONS ──
