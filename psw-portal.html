@@ -2159,10 +2159,64 @@ async function _visitResolveStandIn(action) {
   try {
     const res = await _visitScheduleFor(p, new Date().toLocaleDateString('en-CA', { timeZone: 'America/Toronto' }));
     const d = await res.json().catch(() => null);
-    if (_visitNoAnswer(res, d) || !d || d.success !== true) return null;
+    if (_visitNoAnswer(res, d)) return null;
+    // S2B: the server refused the row's own PIN (changed since, a caregiver no longer active, or locked for a while after
+    // ten failed tries): held for her answer with those words, never tried for good every 30 seconds (each try a failed
+    // PIN check), so it can be sent again (a lock that has cleared then lets it through) or removed.
+    if (res.status === 401 || res.status === 403) return 'refused';
+    if (!d || d.success !== true) return null;
     const v = d.active_visit, lv = action.local_visit;
     return (v && lv && v.client_name === lv.client_name) ? v.id : false;
   } catch (e) { return null; }
+}
+// S2B (OUTSTANDING item 51, Section 2). A queued check in or checkout keeps the moment she tapped (Date.now() on this
+// phone, on the row as tapped_at), and every send of it from the queue, by this page or the worker, adds tapped_ago_ms:
+// how long ago, measured on this phone at that send. The server takes it from its own clock and records the visit at
+// the tap (S2A), so the phone's clock is never compared with the server's (BUILD_PROMPT V7.12). A row queued before
+// S2B has no tapped_at and sends none (recorded when it arrives, as under PO1); an incident report alone sends none;
+// a direct online send sends none, so the agency's notice says "Sent from the phone's queue" only for a queued one.
+function _visitBody(action) {
+  const p = action.payload || {};
+  if ((action.type !== 'checkin' && action.type !== 'checkout') || typeof action.tapped_at !== 'number') return p;
+  return Object.assign({}, p, { tapped_ago_ms: Date.now() - action.tapped_at });
+}
+// S2B. Before a waiting visit is removed from this phone, its agency's office is told in writing, through the
+// message route it already reads. A visit of the agency she is signed in to is told as her, with the PIN she signed in
+// with: the route checks that PIN, so a PIN the office has since changed, or a caregiver no longer active, never
+// blocks a removal, and no try counts against another caregiver's PIN; a visit another caregiver queued on this phone
+// is named as hers. A visit queued for another agency is told to that agency as the caregiver who queued it, with the
+// PIN kept on its row, saying so when someone else removed it; when that agency refuses it (her PIN changed there, or she is no longer active), she is asked
+// once more, and on her OK it is removed without a written message, so no visit is kept on this phone for good. The
+// first words are fixed, so every waiting visit removed with a message can be counted (system_logs psw_message_hq,
+// its payload's message; logSystem keeps the first 200 characters, and the count reads only the first words): item
+// 51's count of queued visits that never arrived. The tap time is this phone's, in Toronto time, for the office to
+// read only. _visitTellRemoved answers { ok } or { ok: false, why: 'no_answer' | 'refused', other }. No answer in 30
+// seconds is no answer, so the message never holds her answer for long; that message may still reach the office
+// later, so from then on that visit is offered removal only (_s2bMaybeTold), and removing it then sends a second.
+const _VISIT_REMOVED_WORDS = 'Removed from my phone without sending: ';
+function _visitRemovedMessage(a, sender) {
+  const p = a.payload || {}, lv = a.local_visit || {};
+  const what = a.type === 'checkin' ? 'a sign in' : (a.type === 'incident' ? 'an incident report' : 'a sign out');
+  const at = typeof a.tapped_at === 'number' ? a.tapped_at : Date.parse(a.queued_at || '');
+  const when = Number.isFinite(at) ? new Date(at).toLocaleString('en-CA', { timeZone: 'America/Toronto', dateStyle: 'medium', timeStyle: 'short' }) + ' Toronto time' : 'time unknown';
+  const id = String(p.visit_id || '');
+  const whose = p.psw_name && p.psw_name !== sender ? ' (queued on this phone by ' + p.psw_name + ')' : '';
+  return _VISIT_REMOVED_WORDS + what + (lv.client_name ? ' for ' + lv.client_name : '') + whose + ', tapped ' + when + ' on this phone' + (id && !id.startsWith('queued-') ? ', visit ' + id : '') + '.';
+}
+async function _visitTellRemoved(a) {
+  const p = a.payload || {}, other = !!(p.operator_id && p.operator_id !== pswOperatorId);
+  const who = other ? { psw_name: p.psw_name, pin: p.pin, operator_id: p.operator_id } : { psw_name: pswName, pin: pswPin, operator_id: pswOperatorId };
+  const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+  const tm = ctl ? setTimeout(() => ctl.abort(), 30000) : 0;
+  try {
+    const by = other && p.psw_name !== pswName ? ' Removed by another caregiver signed in on this phone, not by me.' : '';
+    const res = await fetch(`${API}/psw/message-hq`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctl ? ctl.signal : undefined, body: JSON.stringify(Object.assign({}, who, { message: _visitRemovedMessage(a, who.psw_name) + by, subject: 'A waiting visit was removed from a phone' })) });
+    const d = await res.json().catch(() => null);
+    if (ctl && ctl.signal.aborted) return { ok: false, why: 'no_answer', other };
+    if (_visitNoAnswer(res, d)) return { ok: false, why: 'no_answer', other };
+    if (res.ok && d && d.success === true) return { ok: true, other };
+    return { ok: false, why: 'refused', other, words: (d && d.error) || ('answer ' + res.status) };
+  } catch (e) { return { ok: false, why: 'no_answer', other }; } finally { clearTimeout(tm); }
 }
 // One send of a check in or checkout. No answer comes back as noAnswer, and the caller queues it as its own no signal
 // path does; an answer the server gave comes back as it came.
@@ -2176,8 +2230,8 @@ async function visitSend(url, payload) {
   return { noAnswer: false, res, d: d || {} };
 }
 // The minute shown on her screen for a waiting sign in. Shown only: no queued action states a time from this phone's
-// clock, which the server would compare with its own (BUILD_PROMPT V7.12). Which time a queued action carries is
-// Section 2 of item 51.
+// clock, which the server would compare with its own (BUILD_PROMPT V7.12). A queued action carries the tap's age
+// instead (S2B, _visitBody), and the server records it at the tap from its own clock.
 function _visitTapHM() { return new Date().toLocaleTimeString('en-CA', { timeZone: 'America/Toronto', hour: '2-digit', minute: '2-digit', hour12: false }); }
 function _visitHoursText(d) { const h = Number(d && d.hours_worked); return Number.isFinite(h) && d.hours_worked !== null && d.hours_worked !== '' ? h + 'h logged.' : 'Visit saved.'; }
 function _queueAll() {
@@ -2217,16 +2271,18 @@ function updateQueueBanner() {
   const q = window._queueState || {};
   const t = document.getElementById('queue-banner-text'), btn = document.getElementById('queue-banner-btn');
   if (!q.n) { b.classList.remove('show'); return; }
-  if (t) t.textContent = q.held ? 'A visit waiting to send needs your answer.' : (q.n + ' visit' + (q.n > 1 ? 's' : '') + ' waiting to send. It sends by itself when the signal is back.');
-  if (btn) btn.style.display = q.held ? 'inline-block' : 'none';
+  const busy = window._s2bBusyText || ''; // S2B: an answer on its way says so here, and Answer is hidden until it ends
+  if (t) t.textContent = busy || (q.held ? 'A visit waiting to send needs your answer.' : (q.n + ' visit' + (q.n > 1 ? 's' : '') + ' waiting to send. It sends by itself when the signal is back.'));
+  if (btn) btn.style.display = q.held && !busy ? 'inline-block' : 'none';
   b.classList.add('show');
 }
-async function queueAction(type, url, payload, localVisit) {
+async function queueAction(type, url, payload, localVisit, tappedAt) {
   try {
     const db = await openQueueDB();
     const tx = db.transaction('actions', 'readwrite');
     const _row = { type, url, payload, queued_at: new Date().toISOString() };
     if (localVisit) { _row.local_id = localVisit.id; _row.local_visit = localVisit; }
+    if (Number.isFinite(tappedAt)) _row.tapped_at = tappedAt; // S2B: the moment she tapped, read on this phone
     tx.objectStore('actions').add(_row);
     await new Promise((res, rej) => { tx.oncomplete = res; tx.onerror = rej; });
     refreshQueueState();
@@ -2259,12 +2315,12 @@ async function flushQueue() {
       if (String((action.payload && action.payload.visit_id) || '').startsWith('queued-')) {
         const real = await _visitResolveStandIn(action);
         if (real === null) break; // no answer yet: it waits
-        if (real === false) { action.held = true; action.answer = _visitAnswer(null, { error: 'your sign in for this visit is not on the office system' }); await _queueWrite(s => s.put(action)); showToast('A waiting visit needs your answer. Tap Answer on Home.', 'warn'); break; }
+        if (real === false || real === 'refused') { action.held = true; action.answer = _visitAnswer(null, { error: real === 'refused' ? 'the office system did not accept the PIN saved with this visit (it may have changed, or too many tries may have locked it for a while)' : 'your sign in for this visit is not on the office system' }); await _queueWrite(s => s.put(action)); showToast('A waiting visit needs your answer. Tap Answer on Home.', 'warn'); break; }
         action.payload.visit_id = real; await _queueWrite(s => s.put(action));
       }
       let res = null, d = null;
       try {
-        res = await fetch(action.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(action.payload) });
+        res = await fetch(action.url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(_visitBody(action)) });
         d = await res.json().catch(() => null);
       } catch { res = null; }
       // still no signal, or the server's limiter answered and did nothing: stop, keep the order, try again later
@@ -2307,11 +2363,30 @@ async function flushQueue() {
 // check in, the location reason or the under 8 minute question for a checkout. Anything else the server refused is
 // shown in its own words: she may send it again now (a refusal can pass, as a database error does), or, only after the
 // office has the visit, remove it from this phone.
+// S2B: one answer at a time. A second tap on Answer while an answer is still on its way (the removal's written message
+// on a weak signal, or a send again) is told to wait and does nothing else, so the office is never told twice of one
+// removal, or told of a removal that then did not happen (the sixth review measured both in Chromium).
+// While an answer is on its way the waiting line says so and Answer is hidden (_s2bBusy; the seventh review saw the
+// line ask for an answer it then refused).
+let _answering = false;
+function _s2bBusy(text) { window._s2bBusyText = text; updateQueueBanner(); }
 async function answerHeld() {
+  if (_answering) { showToast('Still working on your last answer. One moment.', 'warn'); return; }
+  _answering = true; _s2bBusy('Working on your last answer. One moment.');
+  try { await _answerHeldOnce(); } finally { _answering = false; _s2bBusy(''); }
+}
+// S2B: a waiting visit whose removal the office may already have in writing (its message got no answer, or this phone
+// could not save the removal after the office took it) is from then on offered removal only, never sent, so the office
+// is never left a removal message for a visit that then arrives (the seventh review measured v7 doing so). The mark is
+// kept on the row, and in memory for when this phone cannot save even that.
+const _s2bTold = new Set();
+async function _s2bMaybeTold(a) { _s2bTold.add(a.id); a.answer = Object.assign({}, a.answer, { no_resend: true, told_maybe: true }); await _queueWrite(s => s.put(a)); }
+async function _answerHeldOnce() {
   const all = await _queueAll();
   const a = all.find(x => x.held);
   if (!a) { updateQueueBanner(); return; }
   const ans = a.answer || {}, body = ans.body || {};
+  const rmOnly = !!ans.no_resend || _s2bTold.has(a.id), toldMaybe = !!ans.told_maybe || _s2bTold.has(a.id); // S2B: removal only, see _s2bMaybeTold
   const resend = async (extra) => { a.payload = Object.assign({}, a.payload, extra); delete a.held; delete a.answer; await _queueWrite(s => s.put(a)); await flushQueue(); };
   if (a.type === 'checkin' && (ans.requires_override || ans.requires_time_reason)) {
     showVisitGate(body, async (gate) => {
@@ -2330,18 +2405,29 @@ async function answerHeld() {
     if (window.confirm((body.warning || 'This visit is under 8 minutes.') + '\n\nTap OK to check out anyway. This visit will be flagged for review.')) await resend({ force_checkout: true });
     return;
   }
-  if (a.type === 'checkout' && body.stated_time_rejected && a.payload && a.payload.stated_time_out) {
-    // the leave time she typed is refused (a visit that waited from its sign in starts when that sign in lands, Section
-    // 2), so the same send is refused again: she can send her sign out without it, and give the office the time.
+  if (!rmOnly && a.type === 'checkout' && body.stated_time_rejected && a.payload && a.payload.stated_time_out) {
+    // the leave time she typed is refused (before her sign in as the server holds it, or after she tapped Sign Out,
+    // S2A), so the same send is refused again: she can send her sign out without it, and give the office the time.
     if (window.confirm('Your waiting sign out was not accepted: ' + (ans.error || 'the leave time you typed') + '\n\nTap OK to send it without the leave time you typed. Tell your office the time you left, so they can set it.')) {
       const p = Object.assign({}, a.payload); delete p.stated_time_out; a.payload = p; await resend({}); return;
     }
   }
   const what = a.type === 'checkin' ? 'sign in' : (a.type === 'incident' ? 'incident report' : 'sign out');
   const words = ans.status >= 500 ? 'the office system could not save it just now' : (ans.error || ('answer ' + ans.status));
-  if (window.confirm('Your waiting ' + what + ' was not accepted: ' + words + '.\n\nTap OK to send it again now.')) { await resend({}); return; }
-  if (window.confirm('Remove your waiting ' + what + ' from this phone?\n\nCall your office with the visit details first. Tap OK only after the office has it.')) {
-    await _queueWrite(s => s.delete(a.id));
+  if (!rmOnly && window.confirm('Your waiting ' + what + ' was not accepted: ' + words + '.\n\nTap OK to send it again now.')) { await resend({}); return; } // S2B: never for one whose sign in was removed, or whose removal the office may have
+  if (window.confirm((toldMaybe ? 'The office may already have your written message that this ' + what + ' was removed, so it will not be sent from this phone.\n\n' : '') + 'Remove your waiting ' + what + ' from this phone?\n\nCall your office with the visit details first. Tap OK only after the office has it.')) {
+    _s2bBusy('Telling the office in writing. One moment.');
+    const told = await _visitTellRemoved(a); // S2B: the office told first
+    const officeHas = told.ok; _s2bBusy('Working on your last answer. One moment.');
+    if (!told.ok && told.why === 'refused' && told.other && window.confirm('The office of the agency this waiting ' + what + ' is for did not take a written message (' + told.words + ').\n\nRemove it from this phone anyway? Tap OK only after the office of that agency has the visit by phone.')) told.ok = true;
+    if (!told.ok) { if (told.why === 'no_answer') await _s2bMaybeTold(a); showToast(told.why === 'refused' ? 'Not removed: the office system did not take the message (' + told.words + '). Call your office, or try again later.' : 'Not removed: the office could not be told in writing just now. Try again when the signal is back.', 'warn'); return; }
+    // S2B: a removed sign in's sign out (and any action holding its stand in id) can never find its visit: each is held
+    // for her answer and offered removal only (sent again it could find a later visit with the same client and close
+    // it), so none waits for good. The holds and the removal are one write, so no pass of this page or the worker reads
+    // the queue between them: until that write, a pass stops at this held sign in, which is ahead of all of them.
+    const deps = a.type === 'checkin' && a.local_id ? (await _queueAll()).filter(r => r.id !== a.id && r.payload && String(r.payload.visit_id) === String(a.local_id)) : [];
+    for (const r of deps) { r.held = true; r.answer = _visitAnswer(null, { error: 'its sign in was removed from this phone' }); r.answer.no_resend = true; }
+    if (!await _queueWrite(s => { for (const r of deps) s.put(r); s.delete(a.id); })) { if (officeHas) await _s2bMaybeTold(a); showToast(officeHas ? 'Not removed: this phone could not save the change. Your office has the message. Try again.' : 'Not removed: this phone could not save the change. Try again.', 'warn'); return; }
     await refreshQueueState();
     await loadSchedule();
   }
@@ -3508,6 +3594,7 @@ async function doCheckIn() {
   if (activeVisit) { showToast('Already have an active visit', 'err'); return; }
   const btn = document.getElementById('signin-btn');
   btn.textContent = 'Signing in...'; btn.disabled = true;
+  const _tappedAt = Date.now(); // S2B: the moment she tapped Sign In, kept on a sign in queued below
   let latitude = null, longitude = null;
   try {
     const pos = await new Promise((res, rej) => navigator.geolocation.getCurrentPosition(res, rej, {timeout:8000,maximumAge:0}));
@@ -3525,7 +3612,7 @@ async function doCheckIn() {
     await queueAction('checkin', `${API}/visit/checkin`, {
       psw_name: pswName, pin: pswPin, operator_id: pswOperatorId,
       client_name: clientName, latitude, longitude, within_range
-    }, _lv);
+    }, _lv, _tappedAt);
     // Store optimistic active visit locally
     activeVisit = _lv;
     updateShiftUI(); renderWeek(); loadHomeData();
@@ -3895,6 +3982,7 @@ async function submitAgreeTime(){
 async function confirmCheckin() {
   if (!_pendingCheckin) return;
   const { clientName, latitude, longitude, within_range, btn } = _pendingCheckin;
+  const _tappedAt = Date.now(); // S2B: the moment she confirmed her sign in, kept on a sign in queued below
   _pendingCheckin = null;
   document.getElementById('checkin-confirm-overlay').style.display = 'none';
   const directivesAcknowledged = !!(window._directivesRequired && document.getElementById('cc-ack-checkbox')?.checked);
@@ -3907,7 +3995,7 @@ async function confirmCheckin() {
   const _queuedCheckin = async (body, behind) => {
     const lv = { id: 'queued-' + Date.now(), client_name: clientName, time_in: _visitTapHM(), checkin_time: new Date().toISOString() };
     const q = Object.assign({}, body); delete q.time_gate_supported;
-    await queueAction('checkin', `${API}/visit/checkin`, q, lv);
+    await queueAction('checkin', `${API}/visit/checkin`, q, lv, _tappedAt);
     activeVisit = lv;
     updateShiftUI(); renderWeek(); loadHomeData();
     haptic(200);
@@ -4102,6 +4190,7 @@ async function doCheckOut() {
     pulse: pulse || undefined, temp: temp || undefined,
     o2: o2Sat || undefined, glucose: glucose || undefined
   } : null;
+  const _tappedAt = Date.now(); // S2B: the moment she tapped submit, read before photos upload and the location; kept on a sign out queued below (a direct send is recorded when it arrives)
   const btn = document.getElementById('co-submit-btn');
   btn.textContent = 'Submitting...'; btn.disabled = true;
   const medsArr = Array.from(document.querySelectorAll('#co-mar-boxes input[type="checkbox"]:checked')).map(cb => cb.value).filter(Boolean);
@@ -4249,7 +4338,8 @@ async function doCheckOut() {
     // This also fixes the OFFLINE case. A queued checkout syncs later and the
     // server stamps time_out from ITS clock at sync time, so leaving at 14:00
     // with no signal and syncing at 20:00 records 12 hours instead of 6.
-    // Stating the time survives the queue.
+    // Stating the time survives the queue. (S2B: a queued checkout now also
+    // carries its tap's age, and the server records it at the tap.)
     stated_time_out: (document.getElementById('co-time-out') || {}).value || undefined
   };
 
@@ -4263,13 +4353,13 @@ async function doCheckOut() {
 
   // PO1. No signal, or a dead spot (visitSend below): the checkout waits in the queue and the screen says it is
   // waiting, never "Visit Complete". It carries only what she typed: no time is stated for her from this phone's clock
-  // (BUILD_PROMPT V7.12; which time a queued action carries is Section 2). A stand in visit id goes with the visit's
+  // (BUILD_PROMPT V7.12); it carries its tap's age (S2B, _visitBody). A stand in visit id goes with the visit's
   // client, so the queue can find the real visit if its check in has landed. behind: the signal is fine and an earlier
   // action is still waiting, or her visit has no real id on this phone yet.
   const _queueCheckout = async (p, behind) => {
     const q = Object.assign({}, p);
     const _lv = String(q.visit_id || '').startsWith('queued-') && activeVisit ? { id: activeVisit.id, client_name: activeVisit.client_name } : null;
-    await queueAction('checkout', `${API}/visit/checkout`, q, _lv);
+    await queueAction('checkout', `${API}/visit/checkout`, q, _lv, _tappedAt);
     closeCheckout();
     activeVisit = null;
     stopElapsed(); resetChecklist(); updateShiftUI();
@@ -6238,7 +6328,7 @@ function ago(str) {
 function showToast(msg, type='ok') {
   const t = document.getElementById('toast');
   t.textContent = msg; t.className = 'toast show '+type;
-  setTimeout(() => t.classList.remove('show'), 3000);
+  clearTimeout(window._toastTm); window._toastTm = setTimeout(() => t.classList.remove('show'), 3000); // S2B: each toast its full 3 seconds; an earlier toast's timer hid the next one early (the seventh review)
 }
 
 window.addEventListener('popstate', () => {

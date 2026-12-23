@@ -135,6 +135,14 @@ const _PO1_KEEP = ['requires_override', 'requires_time_reason', 'distance_m', 'r
 function _po1Answer(res, d) { const b = {}; for (const k of _PO1_KEEP) if (d && d[k] !== undefined) b[k] = d[k]; return { status: res ? res.status : 0, error: (d && d.error) || '', requires_override: !!(d && d.requires_override), requires_time_reason: !!(d && d.requires_time_reason), sub_8_min: !!(d && d.sub_8_min), body: b }; }
 // The checkout's incident report alone, for incident_only: the visit itself is saved.
 function _po1IncidentOnly(p) { return { psw_name: p.psw_name, pin: p.pin, operator_id: p.operator_id, visit_id: p.visit_id, incident_notes: p.incident_notes, incident_only: true }; }
+// S2B (OUTSTANDING item 51, Section 2): a queued check in or checkout holding the moment she tapped is sent with
+// tapped_ago_ms, how long ago on this phone at this send, exactly as the page sends it (_visitBody there). A row
+// queued before S2B, and an incident report alone, send none.
+function _s2bBody(action) {
+  const p = action.payload || {};
+  if ((action.type !== 'checkin' && action.type !== 'checkout') || typeof action.tapped_at !== 'number') return p;
+  return Object.assign({}, p, { tapped_ago_ms: Date.now() - action.tapped_at });
+}
 // One replayer at a time, this worker or the page, by the same lock name, so no action is sent twice.
 async function replayQueue() {
   if (self.navigator && navigator.locks) return navigator.locks.request('proximity-queue', _po1Replay);
@@ -155,7 +163,7 @@ async function _po1Replay() {
       res = await fetch(action.url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(action.payload)
+        body: JSON.stringify(_s2bBody(action))
       });
       d = await res.json().catch(() => null);
     } catch (err) { res = null; }
