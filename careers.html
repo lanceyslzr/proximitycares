@@ -299,6 +299,17 @@ h1,h2,h3{ text-wrap:balance; }
 .mobile-sticky a:focus-visible,.sel-chip:focus-visible{ outline:2px solid var(--navy); outline-offset:2px; }
 @media(max-width:600px){
   .hero-btns .btn-primary,.hero-btns .btn-ghost{ width:100%; justify-content:center; } }
+
+/* PCPH1. The owner's photos. The hero photo sits above the hiring card in the right column (16:10, 16px corners, 16px
+   gap); up to 900px the card hides as before and the photo shows under the words. The team photo is a 3:1 band above
+   the six reasons, 16:9 on phones. */
+.hero-side{ display:flex; flex-direction:column; gap:16px; min-width:0; }
+.hero-photo{ display:block; margin:0; border-radius:16px; overflow:hidden; border:1px solid var(--border); }
+.hero-photo img{ display:block; width:100%; height:auto; aspect-ratio:16/10; object-fit:cover; object-position:55% 35%; }
+.team-photo{ display:block; margin:-20px 0 40px; border-radius:16px; overflow:hidden; }
+.team-photo img{ display:block; width:100%; height:auto; aspect-ratio:3/1; object-fit:cover; object-position:50% 35%; }
+@media(max-width:900px){ .hero-side{ max-width:560px; } }
+@media(max-width:600px){ .team-photo{ margin:-24px 0 32px; } .team-photo img{ aspect-ratio:16/9; object-position:52% 30%; } }
 </style>
 </head>
 <body>
@@ -336,6 +347,9 @@ h1,h2,h3{ text-wrap:balance; }
         <div class="hero-trust-item"><div class="ht-dot"></div>Mississauga, Brampton, Caledon only</div>
       </div>
     </div>
+    <div class="hero-side">
+    <!-- PCPH1. The owner's photos, 2026-12-29. -->
+    <picture class="hero-photo"><source type="image/webp" srcset="img/careers/careers-psw-800-fc9aeb80.webp 800w, img/careers/careers-psw-1000-035b0294.webp 1000w" sizes="(max-width: 900px) 92vw, 400px"><img src="img/careers/careers-psw-800-d0225f27.jpg" srcset="img/careers/careers-psw-800-d0225f27.jpg 800w, img/careers/careers-psw-1000-7013c00a.jpg 1000w" sizes="(max-width: 900px) 92vw, 400px" width="1000" height="665" alt="A smiling caregiver in blue scrubs walks arm in arm with an older man" decoding="async"></picture>
     <div class="hero-card">
       <div class="hc-top"><span class="hc-logo">Proximity Care</span><span class="hc-badge">Hiring Now</span></div>
       <div class="hc-stats">
@@ -349,6 +363,7 @@ h1,h2,h3{ text-wrap:balance; }
         <div class="hc-item"><div class="hc-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M22 16.92v3a2 2 0 01-2.18 2 19.79 19.79 0 01-8.63-3.07A19.5 19.5 0 013.07 10.8a19.79 19.79 0 01-3.07-8.68A2 2 0 012 0h3a2 2 0 012 1.72c.127.96.361 1.903.7 2.81a2 2 0 01-.45 2.11L6.09 7.91a16 16 0 006 6l1.27-1.27a2 2 0 012.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0122 14.92z"/></svg></div><div class="hc-item-t"><strong>Lance started as a PSW</strong>He picks up the phone</div></div>
       </div>
     </div>
+    </div>
   </div>
 </section>
 
@@ -358,6 +373,7 @@ h1,h2,h3{ text-wrap:balance; }
   <div class="section-inner">
     <h2 class="sec-h2 reveal">A place worth <em>staying</em></h2>
     <p class="sec-sub reveal">We built this agency on one idea: if you take care of your PSWs, they take care of your clients.</p>
+    <picture class="team-photo reveal"><source type="image/webp" srcset="img/careers/careers-team-800-953da1e8.webp 800w, img/careers/careers-team-1140-66d389ad.webp 1140w" sizes="(max-width: 1240px) 92vw, 1140px"><img src="img/careers/careers-team-800-813991b2.jpg" srcset="img/careers/careers-team-800-813991b2.jpg 800w, img/careers/careers-team-1140-1fe18a31.jpg 1140w" sizes="(max-width: 1240px) 92vw, 1140px" width="1140" height="376" alt="Four caregivers in scrubs smile and talk together in a living room" loading="lazy" decoding="async"></picture>
     <div class="offer-grid reveal">
       <div class="offer-card"><div class="offer-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg></div><div class="offer-title">Same client every visit</div><div class="offer-desc">You build a real relationship with your client and family. No rotating strangers. You are their person.</div></div>
       <div class="offer-card"><div class="offer-icon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div><div class="offer-title">Reliable pay</div><div class="offer-desc">Hours tracked automatically. Pay summary sent every period. No chasing, no guessing.</div></div>

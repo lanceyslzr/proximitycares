@@ -198,9 +198,6 @@ input,select,textarea{font-family:var(--sans);}
 @keyframes navIn{from{opacity:0;transform:translateY(-100%);}to{opacity:1;transform:none;}}
 @keyframes pulse2{0%,100%{opacity:1;box-shadow:0 0 0 0 rgba(143,184,195,.4);}50%{opacity:.7;box-shadow:0 0 0 8px rgba(143,184,195,0);}}
 
-@keyframes meshFloat1{0%,100%{transform:translate(0,0) scale(1);}33%{transform:translate(40px,-30px) scale(1.1);}66%{transform:translate(-30px,20px) scale(.92);}}
-@keyframes meshFloat2{0%,100%{transform:translate(0,0) scale(1);}33%{transform:translate(-35px,25px) scale(1.08);}66%{transform:translate(20px,-35px) scale(1.12);}}
-@keyframes meshFloat3{0%,100%{transform:translate(0,0) scale(1);}50%{transform:translate(25px,40px) scale(.9);}}
 @keyframes pulseRing{0%,100%{box-shadow:0 2px 4px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.4),0 0 0 0 rgba(255,255,255,.3);}50%{box-shadow:0 2px 4px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.4),0 0 0 10px rgba(255,255,255,0);}}
 @keyframes dotPulse{0%,100%{opacity:1;}50%{opacity:.4;}}
 @keyframes tyb{0%,60%,100%{transform:translateY(0);}30%{transform:translateY(-4px);}}
@@ -274,11 +271,6 @@ nav.scrolled{background:rgba(10,22,40,.96);backdrop-filter:blur(20px);}
 .hero{min-height:100vh;background:var(--navy);position:relative;display:flex;align-items:center;overflow:hidden;}
 
 /* Animated gradient mesh background */
-.hero-mesh{position:absolute;inset:0;pointer-events:none;z-index:0;}
-.hero-mesh-blob{position:absolute;border-radius:50%;filter:blur(60px);will-change:transform;}
-.hm1{width:600px;height:600px;background:radial-gradient(circle,rgba(106,158,170,.18) 0%,transparent 70%);top:-100px;right:-100px;animation:meshFloat1 18s ease-in-out infinite;}
-.hm2{width:500px;height:500px;background:radial-gradient(circle,rgba(29,111,168,.14) 0%,transparent 70%);bottom:-120px;left:-80px;animation:meshFloat2 22s ease-in-out infinite;}
-.hm3{width:350px;height:350px;background:radial-gradient(circle,rgba(106,158,170,.1) 0%,transparent 70%);top:40%;left:30%;animation:meshFloat3 16s ease-in-out infinite;}
 
 .hero-grain{position:absolute;inset:0;opacity:.03;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");pointer-events:none;z-index:0;}
 #hero-canvas{position:absolute;inset:0;pointer-events:none;z-index:1;opacity:.9;}
@@ -302,20 +294,11 @@ nav.scrolled{background:rgba(10,22,40,.96);backdrop-filter:blur(20px);}
 .trust-icon{display:flex;align-items:center;justify-content:center;width:20px;}
 
 /* 3D Hero Card */
-.hero-right{position:absolute;right:48px;top:50%;transform:translate(0,-50%);width:400px;opacity:0;animation:fadeRight .8s ease forwards 1s;}
-.card-3d-wrap{position:relative;width:340px;height:480px;margin:0 auto;}
-.card-3d{width:340px;height:480px;background:linear-gradient(145deg,#232b33,#161b20);border:1px solid rgba(106,158,170,.25);box-shadow:0 40px 80px rgba(0,0,0,.4),0 0 0 1px rgba(106,158,170,.08),0 0 60px rgba(106,158,170,.08);transform-style:preserve-3d;transition:transform .08s ease;padding:32px;display:flex;flex-direction:column;justify-content:center;will-change:transform;}
-.hero-card-label{font-size:9px;letter-spacing:3px;text-transform:uppercase;color:var(--blue2);margin-bottom:20px;}
-
 
 .hero-stat:last-of-type{border-bottom:none;margin-bottom:0;padding-bottom:0;}
 
-
-
-
 /* Card glow that follows tilt */
-.card-3d::before{content:'';position:absolute;inset:-1px;background:linear-gradient(135deg,rgba(106,158,170,.15),transparent,rgba(106,158,170,.1));opacity:0;transition:opacity .3s;pointer-events:none;}
-.card-3d:hover::before{opacity:1;}
+
 /* ══════════════════════════════════════
    SECTION BASE
 ══════════════════════════════════════ */
@@ -707,7 +690,6 @@ footer{background:var(--navy);padding:60px 48px 32px;border-top:1px solid rgba(2
 
 /* ── TABLET LANDSCAPE 1024px ── */
 
-
 input,select,textarea,.chat-field input,.chat-field select{font-size:16px!important;}
 
 /* ============================================================
@@ -768,7 +750,6 @@ body::after{content:'';position:fixed;inset:0;background-image:url("data:image/s
 .hero-stat{ gap:14px; align-items:baseline; }
 
 .hms-val{ white-space:nowrap; }
-.hero-card-label{ color:var(--teal-light); }
 
 /* ═══ PASS A: phone-flow demo (base) ═══ */
 /* ── LP FLOW DEMO · embedded hero animation ── */
@@ -938,7 +919,6 @@ body::after{content:'';position:fixed;inset:0;background-image:url("data:image/s
 .lp-step.active{color:#6a9eaa}
 .lp-step.done{color:#3fb950}
 
-
 /* ── MAP PHONE ── */
 .lp-map-phone{width:0;overflow:hidden;flex-shrink:0;background:#0a0d12;border:1px solid rgba(90,173,160,.2);border-radius:12px;display:flex;flex-direction:column;height:360px;box-shadow:0 4px 24px rgba(0,0,0,.7);transition:width .6s cubic-bezier(.4,0,.2,1),opacity .6s;opacity:0;}
 .lp-map-phone.show{width:182px;opacity:1;}
@@ -968,9 +948,6 @@ body::after{content:'';position:fixed;inset:0;background-image:url("data:image/s
 .lp-gis-val.g{color:#3fb950;}.lp-gis-val.t{color:#6a9eaa;}
 .lp-gis-updated{font-family:'DM Mono',monospace;font-size:5px;color:rgba(232,220,200,.15);text-align:right;}
 
-
-
-
 /* ═══ centered composition (Systems pattern: centered text block, then content) ═══ */
 .how-eyebrow,.services-eyebrow,.cta-eyebrow,.map-eyebrow{ justify-content:center; }
 .section-title,.builder-title,.about-title,.cta-title,.map-title,.how-title,
@@ -980,14 +957,10 @@ body::after{content:'';position:fixed;inset:0;background-image:url("data:image/s
 .about-stats,.cta-badges{ justify-content:center; }
 /* ═══ end centered composition ═══ */
 
-
 /* ═══ PASS B: builder 3D depth + animated icons + compiling plan card ═══ */
 .care-type{ transform-style:preserve-3d; transition:transform .35s var(--e),border-color .25s var(--e),background .25s var(--e),box-shadow .35s var(--e)!important; will-change:transform; }
 .care-type:hover{ transform:perspective(800px) translateY(-3px) rotateX(3deg); box-shadow:0 14px 30px -12px rgba(106,158,170,.35); }
 .care-type.selected{ transform:perspective(800px) scale(1.02); box-shadow:0 0 0 1px var(--teal),0 16px 34px -14px rgba(106,158,170,.5); }
-
-
-
 
 /* ═══ PASS D: FAQ accordion (clamp-based, no new media block) ═══ */
 .faq-section{ padding:clamp(72px,10vw,120px) clamp(16px,4vw,24px); background:var(--cream2); }
@@ -1009,12 +982,10 @@ body::after{content:'';position:fixed;inset:0;background-image:url("data:image/s
 .faq-a-inner strong{ color:var(--text); font-weight:600; }
 /* ═══ end Pass D ═══ */
 
-
 /* ═══ POLISH: coverage map city-dot pulse (warm) ═══ */
 .map-city-dot{ border-radius:50%; animation:mapDotPulse 2.6s var(--e) infinite; }
 @keyframes mapDotPulse{ 0%,100%{ box-shadow:0 0 6px rgba(106,158,170,.55); } 50%{ box-shadow:0 0 15px rgba(106,158,170,.95); } }
 /* ═══ end polish ═══ */
-
 
 /* ═══ TESTIMONIALS: all-visible warm grid (was one-at-a-time carousel) ═══ */
 .test-section{ padding:clamp(80px,10vw,110px) clamp(16px,4vw,48px); }
@@ -1026,18 +997,10 @@ body::after{content:'';position:fixed;inset:0;background-image:url("data:image/s
 .test-dots{ display:none; }
 /* ═══ end testimonials ═══ */
 
-
 /* ═══ ACCESSIBILITY: visible keyboard focus ═══ */
 a:focus-visible,button:focus-visible,.btn:focus-visible,.btn-primary:focus-visible,.btn-outline:focus-visible,.nav-cta:focus-visible,.care-type:focus-visible,.faq-q:focus-visible,.step-header:focus-visible,.test-dot:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,[tabindex]:focus-visible{ outline:2px solid var(--teal); outline-offset:3px; border-radius:6px; }
 :focus:not(:focus-visible){ outline:none; }
 /* ═══ end focus ═══ */
-
-
-
-
-
-
-
 
 /* ═══════════════════════════════════════
    HERO REBUILD · tight, balanced, fits one screen
@@ -1049,35 +1012,8 @@ a:focus-visible,button:focus-visible,.btn:focus-visible,.btn-primary:focus-visib
 .hero-sub{ font-size:18px; max-width:560px; margin:0 auto 26px; opacity:0; animation:fadeUp .7s var(--e) forwards .34s; }
 .hero-btns{ justify-content:center; margin-bottom:28px; opacity:0; animation:fadeUp .7s var(--e) forwards .48s; }
 .hero-trust{ justify-content:center; flex-wrap:wrap; gap:14px 34px; margin-bottom:0; opacity:0; animation:fadeUp .7s var(--e) forwards .62s; }
-.hero-right{ position:static; transform:none; right:auto; top:auto; width:100%; max-width:960px; margin:30px auto 0; opacity:0; animation:fadeUp .8s var(--e) forwards .76s; }
-.card-3d-wrap{ position:relative; width:100%; max-width:960px; height:auto; margin:0 auto; perspective:none; }
-.card-3d{ width:100%; height:auto; transform:none!important; padding:clamp(18px,2.2vw,26px); border-radius:18px; background:linear-gradient(155deg,#1b232b,#11161c); border:1px solid rgba(106,158,170,.22); box-shadow:0 28px 64px -32px rgba(0,0,0,.72); display:block; }
-.hcard-top{ display:flex; align-items:center; justify-content:space-between; gap:14px; margin-bottom:16px; }
-.hero-card-label{ font-size:10px; letter-spacing:2.4px; text-transform:uppercase; color:rgba(255,255,255,.45); }
-.hcard-live{ display:flex; align-items:center; gap:7px; font-size:9.5px; letter-spacing:1.5px; text-transform:uppercase; color:rgba(255,255,255,.42); white-space:nowrap; }
-.hcard-live-dot{ width:7px; height:7px; border-radius:50%; background:#22c55e; box-shadow:0 0 8px #22c55e; animation:liveBlink 2s var(--e) infinite; }
-@keyframes liveBlink{ 0%,100%{opacity:1;transform:scale(1);} 50%{opacity:.4;transform:scale(.82);} }
-.iso-stage{ width:100%; }
-.iso-svg{ width:100%; height:auto; max-width:470px; margin:0 auto; display:block; overflow:visible; }
-.iso-top{ fill:rgba(106,158,170,.16); stroke:rgba(106,158,170,.5); stroke-width:1; }
-.iso-top-a{ animation:isoOn 4.8s var(--e) infinite 0s; }
-.iso-top-b{ animation:isoOn 4.8s var(--e) infinite 2.2s; }
-.iso-top-c{ animation:isoOn 4.8s var(--e) infinite 4.3s; }
-@keyframes isoOn{ 0%,3%{ fill:rgba(106,158,170,.16);} 9%,18%{ fill:rgba(106,158,170,.5);} 30%,100%{ fill:rgba(106,158,170,.16);} }
-.iso-link{ stroke:var(--teal); opacity:.32; animation:isoLink 1.1s linear infinite; }
-@keyframes isoLink{ to{ stroke-dashoffset:-22; } }
-.iso-ic .ic-bg{ stroke:rgba(106,158,170,.4); }
-.iso-ic .ic-glyph{ stroke:var(--teal-light); }
-.iso-ring{ stroke:var(--teal); opacity:0; transform-box:fill-box; transform-origin:center; }
-.iso-ring-a{ animation:isoRing 4.8s var(--e) infinite 0s; }
-.iso-ring-b{ animation:isoRing 4.8s var(--e) infinite 2.2s; }
-.iso-ring-c{ animation:isoRing 4.8s var(--e) infinite 4.3s; }
-@keyframes isoRing{ 0%,4%{ opacity:0; transform:scale(.55);} 10%{ opacity:.7; transform:scale(1);} 26%{ opacity:0; transform:scale(1.55);} 100%{ opacity:0; } }
-.iso-token .tok-ring{ stroke:var(--teal); }
-.iso-lbl{ fill:rgba(255,255,255,.55); font-family:var(--sans); font-size:11px; letter-spacing:.3px; }
-.hero-right,.card-3d-wrap{ max-width:680px!important; }
-/* ═══ end hero rebuild ═══ */
 
+/* ═══ end hero rebuild ═══ */
 
 /* ═══ SECTION RHYTHM: one consistent vertical rhythm + capped map ═══ */
 .builder-section,.how-section,.live-feed-section,.test-section,.services-section,.about-section,.faq-section,.cta-section,.map-section,.powered-section{
@@ -1087,7 +1023,6 @@ a:focus-visible,button:focus-visible,.btn:focus-visible,.btn-primary:focus-visib
 .map-svg-wrap{ max-width:380px; margin-left:auto; margin-right:auto; }
 .test-grid{ min-height:0!important; }
 /* ═══ end section rhythm ═══ */
-
 
 /* ═══ TASK 2: FAQ tighten + clean ═══ */
 .faq-inner{ max-width:760px; }
@@ -1109,7 +1044,6 @@ a:focus-visible,button:focus-visible,.btn:focus-visible,.btn-primary:focus-visib
 .how-step-title{ font-size:1.12rem; margin-bottom:8px; }
 .how-step-desc{ font-size:.875rem; line-height:1.62; }
 /* ═══ end task 3 ═══ */
-
 
 /* ═══ BUILDER UPGRADE: icon-color fix + contrast + tighten ═══ */
 /* var() never resolves in SVG presentation attrs -> force bright teal via CSS (fixes black/blank icons) */
@@ -1157,7 +1091,7 @@ a:focus-visible,button:focus-visible,.btn:focus-visible,.btn-primary:focus-visib
 @media(max-width:1024px){
   nav{padding:0 32px;}
   .hero-content{padding:0 32px;padding-top:70px;}
-  .hero-right{right:32px;}
+  
   .section{padding:80px 32px;}
   .builder-section{padding:80px 32px;}
   .how-section{padding:80px 32px;}
@@ -1193,7 +1127,7 @@ a:focus-visible,button:focus-visible,.btn:focus-visible,.btn-primary:focus-visib
   .nav-cta{display:none!important;}
 
   /* Hero */
-  .hero-right{display:none;}
+  
   .hero-content{padding:0 20px;padding-top:80px;}
   .hero-h1{font-size:clamp(38px,8vw,60px);}
   .hero-btns{flex-direction:column;gap:12px;margin-bottom:40px;}
@@ -2009,7 +1943,9 @@ a:focus-visible,button:focus-visible,.btn:focus-visible,.btn-primary:focus-visib
 
      These rules replace the paint work with transform and opacity, which
      the compositor handles without touching the main thread. THE LOOK DOES
-     NOT CHANGE. If it does, this fix has failed and should be reverted. */
+     NOT CHANGE. If it does, this fix has failed and should be reverted.
+     PCPH1, 2026-12-29: the hero card (isoOn, isoLink) was removed with its styles when the
+     photo took its place; the lines above about it are history. */
 
   /* The pulsing dots. A box-shadow ring growing 0 to 8px is exactly a
      pseudo-element scaling 1 to 2.6 and fading out. Same ring, composited. */
@@ -2036,11 +1972,7 @@ a:focus-visible,button:focus-visible,.btn:focus-visible,.btn-primary:focus-visib
   /* The isometric tiles. @isoOn cycled FILL between two alphas of the same
      colour, which is just opacity. Give the shape the lit colour once and
      animate opacity instead. */
-  .iso-top-a,.iso-top-b,.iso-top-c{
-    fill:rgba(106,158,170,.5);
-    animation:lp-iso 6s ease-in-out infinite!important;
-    will-change:opacity;
-  }
+  
   @keyframes lp-iso{
     0%,3%{opacity:.32;}
     9%,18%{opacity:1;}
@@ -2068,22 +2000,16 @@ a:focus-visible,button:focus-visible,.btn:focus-visible,.btn-primary:focus-visib
         to keep the same softness.
 
      NEITHER CHANGES THE LOOK in any way a person can point at. If either
-     does, that is a failure of the fix, not an improvement. */
+     does, that is a failure of the fix, not an improvement.
+     PCPH1, 2026-12-29: the mesh blobs themselves were removed with their styles and scroll
+     script; the owner's rules allow no blur or glow. */
   nav.scrolled{
     background:rgb(10,22,40)!important;
     backdrop-filter:none!important;
     -webkit-backdrop-filter:none!important;
   }
-  .hero-mesh-blob{
-    filter:none!important;
-    /* contain the paint so an animated blob cannot invalidate its
-       neighbours' layers */
-    contain:paint;
-  }
+  
   /* Widened stops replace the 60px blur. Same softness, no filter. */
-  .hm1{background:radial-gradient(circle,rgba(106,158,170,.16) 0%,rgba(106,158,170,.06) 45%,transparent 78%)!important;}
-  .hm2{background:radial-gradient(circle,rgba(106,158,170,.13) 0%,rgba(106,158,170,.05) 45%,transparent 78%)!important;}
-  .hm3{background:radial-gradient(circle,rgba(106,158,170,.11) 0%,rgba(106,158,170,.04) 45%,transparent 78%)!important;}
 
   /* ======================================================================
      THE CARE PLAN BUILDER, MADE WELCOMING.
@@ -2474,12 +2400,7 @@ a:focus-visible,button:focus-visible,.btn:focus-visible,.btn-primary:focus-visib
   /* PCNAV1, text on dark backgrounds is white. These styles drew white at 20 to 80% opacity, which
      reads as grey on navy (as low as 1.9 to 1). Placeholders and unavailable calendar days stay dim on
      purpose; the cream sections keep their dark grey; the phone mockups in the live demo are unchanged. */
-  .nav-links a,.hero-sub,.hero-sub strong,.trust-item,.hms-lbl,.hero-card-label,.hcard-live,
-  .live-feed-sub,.feed-card-meta,.test-quote,.test-author,.test-author strong,
-  .about-body,.about-img-role,.about-stat-lbl,.map-city-desc,
-  .footer-desc,.footer-contact a,.footer-col-title,.footer-links a,.footer-copy,.footer-areas,
-  .chat-info p,.chat-close-btn,.cmsg.b .cbub,.cmsg.u .cbub,.chat-chip,.chat-field label,
-  .builder-section .pk-incl,.builder-section .pk-fine{color:#fff;}
+  .nav-links a,.hero-sub,.hero-sub strong,.trust-item,.hms-lbl,.live-feed-sub,.feed-card-meta,.test-quote,.test-author,.test-author strong,.about-body,.about-img-role,.about-stat-lbl,.map-city-desc,.footer-desc,.footer-contact a,.footer-col-title,.footer-links a,.footer-copy,.footer-areas,.chat-info p,.chat-close-btn,.cmsg.b .cbub,.cmsg.u .cbub,.chat-chip,.chat-field label,.builder-section .pk-incl,.builder-section .pk-fine{color:#fff;}
   .builder-section .pk-book .plan-call{color:#fff!important;}
   .nav-links a:hover,.footer-links a:hover,.footer-contact a:hover{color:var(--blue2);}
   /* PCBK1. The Book a free call sheet, and the one call time picker it shares with the chat and the
@@ -2580,12 +2501,9 @@ a:focus-visible,button:focus-visible,.btn:focus-visible,.btn-primary:focus-visib
    shape here; they get their own drop. This block sits after every media block so it holds at every width, and it
    names only what this page has. The founder heading's accent, upright and so wider, is balanced as its own line
    (it already follows a line break), so no word is left alone at the end. */
-.nav-links a,.nav-cta,.mobile-menu a,.hero-location-text,.btn-primary,.btn-outline,.hero-card-label,.hcard-live,
-.hms-lbl,.pk-step,.pk-kicker,.plan-cta,.how-step-pill,.live-feed-label,.test-author,.about-img-role,.about-stat-lbl,
-.footer-col-title,.chat-booking-title,.chat-field label,.chat-book-btn,#mobile-sticky-btn,.powered-eyebrow,.powered-link{
+.nav-links a,.nav-cta,.mobile-menu a,.hero-location-text,.btn-primary,.btn-outline,.hms-lbl,.pk-step,.pk-kicker,.plan-cta,.how-step-pill,.live-feed-label,.test-author,.about-img-role,.about-stat-lbl,.footer-col-title,.chat-booking-title,.chat-field label,.chat-book-btn,#mobile-sticky-btn,.powered-eyebrow,.powered-link{
   font-family:var(--sans)!important; text-transform:none!important; letter-spacing:normal!important; }
-.nav-cta,.hero-location-text,.hero-card-label,.hcard-live,.pk-step,.pk-kicker,.how-step-pill,.live-feed-label,
-.feed-card-meta,.feed-card-time,.about-img-role,.cta-badge-sub,.footer-col-title,.chat-book-btn,#chat-label,.chat-info p{
+.nav-cta,.hero-location-text,.pk-step,.pk-kicker,.how-step-pill,.live-feed-label,.feed-card-meta,.feed-card-time,.about-img-role,.cta-badge-sub,.footer-col-title,.chat-book-btn,#chat-label,.chat-info p{
   font-size:12px!important; }
 h2 em,.test-quote{ font-style:normal!important; }
 body *{ font-variant-numeric:lining-nums; }
@@ -2605,6 +2523,29 @@ h1,h2,h3{ text-wrap:balance; }
   font-size:15px!important; font-weight:600!important; letter-spacing:normal!important; min-height:48px;
   border-radius:100px!important; }
 .nav-cta{ font-size:14px!important; min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
+
+/* PCPH1. The hero, the owner's pick A (2026-12-29). Two equal columns in one 1200px row, 64px apart, both centred on
+   the same middle line: the words left aligned on the left, the photo whole at 5:4 on the right, 20px corners, no
+   shadow, border or glow. The headline is sized to keep its two lines and sit in proportion to the photo. From 900px
+   down the words centre and the photo sits under them at 4:3, in line with the buttons (560px at most). */
+.hero{ flex-direction:row; align-items:center; justify-content:center; }
+.hx-wrap{ position:relative; z-index:2; width:calc(100% - 96px); max-width:1200px; margin:0 auto; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:64px; align-items:center; }
+.hx-wrap .hero-content{ text-align:left; max-width:none; padding:0; margin:0; }
+.hx-wrap .hero-sub{ margin:0 0 28px; max-width:none; text-wrap:pretty; }
+.hx-wrap .hero-btns,.hx-wrap .hero-trust{ justify-content:flex-start; }
+.hx-wrap .hero-trust{ gap:10px 22px; flex-wrap:nowrap; }
+.hx-photo{ display:block; margin:0; border-radius:20px; overflow:hidden; }
+.hx-photo img{ display:block; width:100%; height:auto; aspect-ratio:5/4; object-fit:cover; object-position:48% 40%; }
+@media(min-width:901px){ .hx-wrap .hero-h1{ font-size:clamp(40px,4.4vw,64px); } }
+@media(max-width:1100px){ .hx-wrap .hero-trust{ flex-wrap:wrap; } }
+@media(max-width:900px){
+  .hx-wrap{ display:block; width:100%; }
+  .hx-wrap .hero-content{ text-align:center; padding:0 14px; }
+  .hx-wrap .hero-btns,.hx-wrap .hero-trust{ justify-content:center; }
+  .hx-wrap .hero-sub{ margin:0 auto 26px; }
+  .hx-photo{ width:calc(100% - 28px); max-width:560px; margin:28px auto 0; border-radius:16px; }
+  .hx-photo img{ aspect-ratio:4/3; object-position:50% 30%; }
+}
 </style>
 <script defer src="https://unpkg.com/lenis@1.1.14/dist/lenis.min.js"></script>
   <meta property="og:title" content="Proximity Care Services: In Home Senior Care in Mississauga and Brampton">
@@ -3350,13 +3291,9 @@ h1,h2,h3{ text-wrap:balance; }
 
 <!-- HERO -->
 <section class="hero">
-  <div class="hero-mesh">
-    <div class="hero-mesh-blob hm1"></div>
-    <div class="hero-mesh-blob hm2"></div>
-    <div class="hero-mesh-blob hm3"></div>
-  </div>
   <div class="hero-grain"></div>
   <canvas id="hero-canvas"></canvas>
+  <div class="hx-wrap">
   <div class="hero-content">
     <div class="hero-location">
       <div class="hero-location-dot"></div>
@@ -3382,36 +3319,9 @@ h1,h2,h3{ text-wrap:balance; }
       <div class="hms-item"><span class="hms-val">24hrs</span><span class="hms-lbl">Callback guarantee</span></div>
     </div>
   </div>
-  <div class="hero-right">
-    <div class="card-3d-wrap">
-      <div class="card-3d" id="heroCard">
-        <div class="hcard-top">
-          <div class="hero-card-label">How care begins</div>
-          <div class="hcard-live"><span class="hcard-live-dot"></span>Live · Peel Region</div>
-        </div>
-        <div class="iso-stage">
-          <svg class="iso-svg" viewBox="0 0 520 256" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How care begins: inquiry, PSW matched, care begins">
-            <ellipse cx="120" cy="214" rx="46" ry="11" fill="rgba(0,0,0,.3)"/>
-            <ellipse cx="260" cy="169" rx="46" ry="11" fill="rgba(0,0,0,.3)"/>
-            <ellipse cx="400" cy="214" rx="46" ry="11" fill="rgba(0,0,0,.3)"/>
-            <path class="iso-link" d="M120,140 L260,95 L400,140" fill="none" stroke-width="1.5" stroke-dasharray="5 6"/>
-            <g><path d="M74,170 L120,193 L120,211 L74,188 Z" fill="rgba(255,255,255,.05)"/><path d="M166,170 L120,193 L120,211 L166,188 Z" fill="rgba(0,0,0,.3)"/><path class="iso-top iso-top-a" d="M120,147 L166,170 L120,193 L74,170 Z"/></g>
-            <g><path d="M214,125 L260,148 L260,166 L214,143 Z" fill="rgba(255,255,255,.05)"/><path d="M306,125 L260,148 L260,166 L306,143 Z" fill="rgba(0,0,0,.3)"/><path class="iso-top iso-top-b" d="M260,102 L306,125 L260,148 L214,125 Z"/></g>
-            <g><path d="M354,170 L400,193 L400,211 L354,188 Z" fill="rgba(255,255,255,.05)"/><path d="M446,170 L400,193 L400,211 L446,188 Z" fill="rgba(0,0,0,.3)"/><path class="iso-top iso-top-c" d="M400,147 L446,170 L400,193 L354,170 Z"/></g>
-            <circle class="iso-ring iso-ring-a" cx="120" cy="118" r="16" fill="none" stroke-width="1.2"/>
-            <circle class="iso-ring iso-ring-b" cx="260" cy="73" r="16" fill="none" stroke-width="1.2"/>
-            <circle class="iso-ring iso-ring-c" cx="400" cy="118" r="16" fill="none" stroke-width="1.2"/>
-            <g class="iso-ic" transform="translate(120,118)"><circle class="ic-bg" r="13" fill="#11161c"/><g class="ic-glyph" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="-7" y="-5" width="14" height="10" rx="1.5"/><path d="M-7,-4 L0,1.5 L7,-4"/></g></g>
-            <g class="iso-ic" transform="translate(260,73)"><circle class="ic-bg" r="13" fill="#11161c"/><g class="ic-glyph" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="0" cy="-3" r="3.2"/><path d="M-6,6.5 a6,6 0 0 1 12,0"/></g></g>
-            <g class="iso-ic" transform="translate(400,118)"><circle class="ic-bg" r="13" fill="#11161c"/><g class="ic-glyph" fill="none" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M-7,1 L0,-6 L7,1"/><path d="M-5,0 L-5,6.5 L5,6.5 L5,0"/></g></g>
-            <g class="iso-token"><circle class="tok-ring" r="10" fill="none" stroke-width="1" opacity=".5"/><circle r="4.5" fill="#fff"/><animateMotion dur="4.8s" repeatCount="indefinite" path="M120,140 L260,95 L400,140"/><animate attributeName="opacity" values="0;1;1;1;0" keyTimes="0;0.05;0.5;0.9;1" dur="4.8s" repeatCount="indefinite"/></g>
-            <text class="iso-lbl" x="120" y="234" text-anchor="middle">Inquiry</text>
-            <text class="iso-lbl" x="260" y="189" text-anchor="middle">PSW Matched</text>
-            <text class="iso-lbl" x="400" y="234" text-anchor="middle">Care Begins</text>
-          </svg>
-        </div>
-      </div>
-    </div>
+    <!-- PCPH1. The owner's photo, 2026-12-29 (his pick A): the words on the left half, the photo on the right half,
+         both on the page's middle line. It replaced the "How care begins" card, which repeated the 3 steps below. -->
+    <picture class="hx-photo"><source type="image/webp" srcset="img/home/hero-visit-800-acad2f03.webp 800w, img/home/hero-visit-1400-33084746.webp 1400w" sizes="(max-width: 900px) 92vw, 600px"><img src="img/home/hero-visit-800-92a9b68e.jpg" srcset="img/home/hero-visit-800-92a9b68e.jpg 800w, img/home/hero-visit-1400-ccf481d9.jpg 1400w" sizes="(max-width: 900px) 92vw, 600px" width="1400" height="742" alt="A caregiver steadies an older man at his walker in his home" decoding="async" fetchpriority="high"></picture>
   </div>
 </section>
 
@@ -4193,25 +4103,6 @@ window.addEventListener('load',function(){
   }
 });
 
-/* ── HERO CARD 3D TILT ── */
-(function(){
-  const card=document.getElementById('heroCard');
-  if(!card)return;
-  const wrap=card.parentElement;
-  wrap.addEventListener('mousemove',e=>{
-    const r=card.getBoundingClientRect();
-    const x=(e.clientX-r.left)/r.width-.5;
-    const y=(e.clientY-r.top)/r.height-.5;
-    card.style.transition='transform .08s ease';
-    card.style.transform=`perspective(900px) rotateY(${x*22}deg) rotateX(${-y*22}deg) scale(1.02)`;
-    card.style.boxShadow=`${-x*30}px ${-y*30}px 80px rgba(106,158,170,.2), 0 40px 80px rgba(0,0,0,.4)`;
-  });
-  wrap.addEventListener('mouseleave',()=>{
-    card.style.transition='transform .6s cubic-bezier(.16,1,.3,1),box-shadow .6s cubic-bezier(.16,1,.3,1)';
-    card.style.transform='';
-    card.style.boxShadow='';
-  });
-})();
 
 /* ── SCROLL REVEAL ── */
 const obs=new IntersectionObserver(entries=>{
@@ -5014,19 +4905,6 @@ showChips(CHIP_SETS.initial);
   }
 })();
 
-/* ── PARALLAX ON HERO MESH BLOBS ── */
-(function(){
-  if(window.matchMedia('(prefers-reduced-motion:reduce)').matches)return;
-  var blobs=document.querySelectorAll('.hero-mesh-blob');
-  if(!blobs.length)return;
-  var speeds=[0.04,0.06,0.03]; // different depth per blob
-  window.addEventListener('scroll',function(){
-    var y=window.scrollY;
-    blobs.forEach(function(b,i){
-      b.style.transform='translateY('+y*speeds[i]+'px)';
-    });
-  },{passive:true});
-})();
 
 
 
