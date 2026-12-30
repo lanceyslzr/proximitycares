@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
 <meta name="description" content="Join the Proximity Care Services team. PSW positions in Mississauga, Brampton, and Caledon. Same client every visit. Apply in 3 minutes.">
 <title>Join Our Team: Proximity Care Services</title>
 <!-- PCJOB1. The opening as a job posting Google can read, from the facts on this page; no pay shown. Plus the canonical and share preview. -->
@@ -18,7 +18,7 @@
  "@context": "https://schema.org",
  "@type": "JobPosting",
  "title": "Personal Support Worker (PSW)",
- "description": "<p>We are looking for PSWs who take care seriously. Same client every visit. Real relationships. A team built by someone who started as a PSW.</p><p>What we offer:</p><ul><li>Same client every visit, no rotating strangers</li><li>Competitive pay, paid on time, every time</li><li>Founded by a PSW, we understand the work</li><li>Flexible scheduling around your availability: morning, afternoon, evening, weekends</li><li>Mississauga, Brampton and Caledon only</li><li>Log your visit, checklist and notes in under 2 minutes from your phone</li></ul><p>Full time, part time and casual hours. Apply in 3 minutes. No resume required. For the phone interview, have your PSW certificate, police check, CPR and two references ready.</p>",
+ "description": "<p>We are looking for PSWs who take care seriously. You see the same client every visit and work for someone who started as a PSW.</p><p>What we offer:</p><ul><li>Same client every visit, no rotating strangers</li><li>Competitive pay, paid on time, every time</li><li>Founded by a PSW, we understand the work</li><li>Flexible scheduling around your availability: morning, afternoon, evening, weekends</li><li>Mississauga, Brampton and Caledon only</li><li>Log your visit, checklist and notes in under 2 minutes from your phone</li></ul><p>Full time, part time and casual hours. Apply in 3 minutes. No resume required. For the phone interview, have your PSW certificate, police check, CPR and two references ready.</p>",
  "datePosted": "2026-05-08",
  "employmentType": [
   "FULL_TIME",
@@ -65,7 +65,6 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,600;1,300;1,400&family=DM+Sans:wght@300;400;500;600&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/lenis@1.1.14/dist/lenis.min.js"></script>
 <style>
 *,*::before,*::after{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
 :root{
@@ -311,6 +310,26 @@ h1,h2,h3{ text-wrap:balance; }
 @media(max-width:900px){ .hero-side{ max-width:560px; } }
 @media(max-width:600px){ .team-photo{ margin:-24px 0 32px; } .team-photo img{ aspect-ratio:16/9; object-position:52% 30%; } }
 </style>
+<style>
+/* PC-C4 (2026-12-30). Careers, same slop pass as the home page: no frosted glass, no glow, no radial halo. */
+nav, .mobile-menu, .mobile-sticky { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+.ht-dot { box-shadow: none !important; }
+.quote-strip::before { display: none !important; }
+/* the six offers read as ruled text cells; the round icon tile on each was the template part */
+.offer-icon { display: none !important; }
+/* with motion turned off, nothing waits to fade in */
+@media (prefers-reduced-motion: reduce) { .reveal { opacity: 1 !important; transform: none !important; transition: none !important; } }
+</style>
+<noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
+<style>
+/* PC-C5 (2026-12-30). Button to progress: while a form sends, its button fills like a bar instead of only
+   changing its words. Off under reduced motion. */
+.is-busy { isolation: isolate; position: relative !important; overflow: hidden !important; cursor: progress !important; }
+.is-busy::after { content: ""; z-index: -1; position: absolute; inset: 0; background: rgba(255,255,255,.22); transform: scaleX(0); transform-origin: left center; pointer-events: none;
+  animation: pcFill 2.4s cubic-bezier(.1,.6,.3,1) forwards; }
+@keyframes pcFill { to { transform: scaleX(.92); } }
+@media (prefers-reduced-motion: reduce) { .is-busy::after { animation: none; transform: scaleX(.92); } }
+</style>
 </head>
 <body>
 
@@ -321,7 +340,7 @@ h1,h2,h3{ text-wrap:balance; }
     <a href="/#builder" class="nav-link">Care plans</a>
     <a href="/#book" class="nav-cta">Book an assessment</a>
   </div>
-  <button class="hamburger" id="hamburger" onclick="toggleMenu()"><span></span><span></span><span></span></button>
+  <button class="hamburger" id="hamburger" aria-label="Menu" onclick="toggleMenu()"><span></span><span></span><span></span></button>
 </nav>
 <div class="mobile-menu" id="mobile-menu">
   <a href="/" onclick="toggleMenu()">For families</a>
@@ -330,12 +349,11 @@ h1,h2,h3{ text-wrap:balance; }
 </div>
 
 <section id="hero">
-  <canvas id="hero-canvas"></canvas>
   <div class="hero-inner">
     <div>
       <div class="hero-tag">Now hiring · Peel Region, Ontario</div>
-      <h1 class="hero-h1">Do work that<br><em>actually matters</em></h1>
-      <p class="hero-sub">We are looking for PSWs who take care seriously. Same client every visit. Real relationships. A team built by someone who started as a PSW.</p>
+      <h1 class="hero-h1">PSW jobs with the same client every visit</h1>
+      <p class="hero-sub">We are looking for PSWs who take care seriously. You see the same client every visit and work for someone who started as a PSW.</p>
       <div class="hero-btns">
         <a href="#apply" class="btn-primary">Apply in 3 minutes</a>
         <a href="#what-we-offer" class="btn-ghost">What we offer</a>
@@ -352,11 +370,7 @@ h1,h2,h3{ text-wrap:balance; }
     <picture class="hero-photo"><source type="image/webp" srcset="img/careers/careers-psw-800-fc9aeb80.webp 800w, img/careers/careers-psw-1000-035b0294.webp 1000w" sizes="(max-width: 900px) 92vw, 400px"><img src="img/careers/careers-psw-800-d0225f27.jpg" srcset="img/careers/careers-psw-800-d0225f27.jpg 800w, img/careers/careers-psw-1000-7013c00a.jpg 1000w" sizes="(max-width: 900px) 92vw, 400px" width="1000" height="665" alt="A smiling caregiver in blue scrubs walks arm in arm with an older man" decoding="async"></picture>
     <div class="hero-card">
       <div class="hc-top"><span class="hc-logo">Proximity Care</span><span class="hc-badge">Hiring Now</span></div>
-      <div class="hc-stats">
-        <div class="hc-stat"><span class="hc-stat-n">12</span><span class="hc-stat-l">PSWs</span></div>
-        <div class="hc-stat"><span class="hc-stat-n">11</span><span class="hc-stat-l">Clients</span></div>
-        <div class="hc-stat"><span class="hc-stat-n">5★</span><span class="hc-stat-l">Reviews</span></div>
-      </div>
+      <!-- PC-C3 (2026-12-30): the 12 PSWs / 11 Clients / 5 star number row is gone: a big number grid, and the counts were not checked. -->
       <div class="hc-items">
         <div class="hc-item"><div class="hc-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></svg></div><div class="hc-item-t"><strong>Log from your phone</strong>Visit notes in under 2 minutes</div></div>
         <div class="hc-item"><div class="hc-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 000 7h5a3.5 3.5 0 010 7H6"/></svg></div><div class="hc-item-t"><strong>Pay sent automatically</strong>Know exactly what you earned</div></div>
@@ -371,7 +385,7 @@ h1,h2,h3{ text-wrap:balance; }
 
 <section class="section" id="what-we-offer">
   <div class="section-inner">
-    <h2 class="sec-h2 reveal">A place worth <em>staying</em></h2>
+    <h2 class="sec-h2 reveal">Why PSWs stay with us</h2>
     <p class="sec-sub reveal">We built this agency on one idea: if you take care of your PSWs, they take care of your clients.</p>
     <picture class="team-photo reveal"><source type="image/webp" srcset="img/careers/careers-team-800-953da1e8.webp 800w, img/careers/careers-team-1140-66d389ad.webp 1140w" sizes="(max-width: 1240px) 92vw, 1140px"><img src="img/careers/careers-team-800-813991b2.jpg" srcset="img/careers/careers-team-800-813991b2.jpg 800w, img/careers/careers-team-1140-1fe18a31.jpg 1140w" sizes="(max-width: 1240px) 92vw, 1140px" width="1140" height="376" alt="Four caregivers in scrubs smile and talk together in a living room" loading="lazy" decoding="async"></picture>
     <div class="offer-grid reveal">
@@ -395,7 +409,7 @@ h1,h2,h3{ text-wrap:balance; }
 
 <section class="section" style="background:#fff;">
   <div class="section-inner">
-    <h2 class="sec-h2 reveal">From application to <em>first shift</em></h2>
+    <h2 class="sec-h2 reveal">From application to first shift</h2>
     <div class="steps-grid reveal">
       <div class="step-card"><div class="step-num">01</div><div><div class="step-title">Apply in 3 minutes</div><div class="step-desc">Tell us about your experience and availability. No resume required.</div></div></div>
       <div class="step-card"><div class="step-num">02</div><div><div class="step-title">We review and reach out</div><div class="step-desc">If your experience matches we reach out within 2 to 3 business days to schedule a call.</div></div></div>
@@ -409,7 +423,7 @@ h1,h2,h3{ text-wrap:balance; }
 
 <div class="form-section" id="apply">
   <div class="form-wrap">
-    <h2 class="sec-h2" style="margin-bottom:8px;">Tell us about <em>yourself</em></h2>
+    <h2 class="sec-h2" style="margin-bottom:8px;">Tell us about yourself</h2>
     <p style="font-size:13px;color:var(--muted);margin-bottom:40px;font-weight:300;line-height:1.7;">4 quick steps. About 3 minutes. We read every application personally.</p>
 
     <div class="progress-track" id="progress-track">
@@ -422,7 +436,7 @@ h1,h2,h3{ text-wrap:balance; }
     <div id="appForm">
       <!-- STEP 1 -->
       <div class="form-step active" id="step-1">
-        <h3 class="step-heading">About <em>you</em></h3>
+        <h3 class="step-heading">About you</h3>
         <p class="step-sub">Just the basics to get started.</p>
         <div class="frow">
           <div><label class="flabel" for="f-first">First name *</label><input class="finput" id="f-first" aria-describedby="err-f-first" type="text" placeholder="First name" autocomplete="given-name"><p class="ferr" id="err-f-first" aria-live="polite"></p></div>
@@ -442,7 +456,7 @@ h1,h2,h3{ text-wrap:balance; }
 
       <!-- STEP 2 -->
       <div class="form-step" id="step-2">
-        <h3 class="step-heading">Your <em>experience</em></h3>
+        <h3 class="step-heading">Your experience</h3>
         <p class="step-sub">Tell us about your background in care work.</p>
         <div class="frow">
           <div><label class="flabel" for="f-exp">Years of PSW experience *</label><select class="fselect" id="f-exp" aria-describedby="err-f-exp"><option value="">Select...</option><option>Less than 1 year</option><option>1 to 2 years</option><option>3 to 5 years</option><option>6 to 10 years</option><option>10 or more years</option></select><p class="ferr" id="err-f-exp" aria-live="polite"></p></div>
@@ -473,7 +487,7 @@ h1,h2,h3{ text-wrap:balance; }
 
       <!-- STEP 3 -->
       <div class="form-step" id="step-3">
-        <h3 class="step-heading">Your <em>availability</em></h3>
+        <h3 class="step-heading">Your availability</h3>
         <p class="step-sub">Be specific. This helps us find the right match for you.</p>
         <div class="fgroup"><label class="flabel" for="f-hours">Hours per week *</label><select class="fselect" id="f-hours" aria-describedby="err-f-hours"><option value="">Select...</option><option>Full time, 30 or more hours a week</option><option>Part time, 15 to 29 hours a week</option><option>Casual, under 15 hours a week</option></select><p class="ferr" id="err-f-hours" aria-live="polite"></p></div>
         <div class="fgroup">
@@ -503,7 +517,7 @@ h1,h2,h3{ text-wrap:balance; }
 
       <!-- STEP 4 -->
       <div class="form-step" id="step-4">
-        <h3 class="step-heading">Almost <em>done</em></h3>
+        <h3 class="step-heading">Almost done</h3>
         <p class="step-sub">One last thing before we reach out.</p>
         <div class="fgroup"><label class="flabel" for="f-msg">Anything else you want us to know (optional)</label><textarea class="ftextarea" id="f-msg" placeholder="Other languages, specific experience, questions for us, anything..."></textarea></div>
         <div id="f-summary" style="background:#fff;border:1px solid var(--border);padding:18px 20px;margin-bottom:8px;font-size:12px;color:var(--muted);line-height:1.9;"></div>
@@ -570,10 +584,8 @@ let currentStep = 1;
   resize(); pts=Array.from({length:N},mk); draw();
 })();
 
-// LENIS
-const lenis = new Lenis({lerp:0.08,smoothWheel:true});
-function raf(t){lenis.raf(t);requestAnimationFrame(raf);}
-requestAnimationFrame(raf);
+// PC-C4 (2026-12-30): Lenis smooth scroll is gone. It came from another site, and when it failed to load, the
+// script stopped here and every section below the hero stayed invisible. The page scrolls the normal way now.
 
 // REVEALS
 const obs = new IntersectionObserver(e=>{e.forEach(x=>{if(x.isIntersecting)x.target.classList.add('visible');});},{threshold:0.08});
@@ -682,6 +694,42 @@ async function submitApplication(){
     btn.disabled=false; btn.textContent='Submit application';
   }
 }
+</script>
+<script>
+/* PC-C5 (2026-12-30). Two crafted transitions from Lance's list; each fails alone, the page works without them.
+   1. Button to progress: a send button that disables itself and says Booking... or Submitting... fills like a bar.
+   2. Reveal with a mask: the phone menu opens as a circle growing out of the menu button. */
+(function(){
+  var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function safe(f){ try { f(); } catch (e) { console.warn('PC-C5 isolated:', e); } }
+  safe(function(){
+    document.addEventListener('click', function(e){
+      var b = e.target.closest && e.target.closest('button'); if (!b) return;
+      setTimeout(function(){
+        if (!b.disabled || !/^(Booking|Submitting)/.test(b.textContent.trim())) return;
+        b.classList.add('is-busy');
+        var mo = new MutationObserver(function(){
+          if (!b.disabled || !/^(Booking|Submitting)/.test(b.textContent.trim()) || !b.isConnected) { b.classList.remove('is-busy'); mo.disconnect(); }
+        });
+        mo.observe(b, { attributes: true, attributeFilter: ['disabled'], childList: true, characterData: true, subtree: true });
+      }, 0);
+    }, true);
+  });
+  safe(function(){
+    var btn = document.getElementById('hamburger') || document.querySelector('.hamburger, .nav-burger, [onclick*="toggleMenu"]');
+    var menu = document.getElementById('mobile-menu');
+    if (!btn || !menu || still || !Element.prototype.animate) return;
+    btn.addEventListener('click', function(){
+      setTimeout(function(){
+        if (!menu.classList.contains('open') || !menu.offsetHeight) return;
+        var b = btn.getBoundingClientRect(), m = menu.getBoundingClientRect();
+        var x = Math.round(b.left + b.width / 2 - m.left), y = Math.round(b.top + b.height / 2 - m.top);
+        menu.animate([{ clipPath: 'circle(0px at ' + x + 'px ' + y + 'px)' }, { clipPath: 'circle(150% at ' + x + 'px ' + y + 'px)' }],
+          { duration: 380, easing: 'cubic-bezier(.3,.7,.2,1)' });
+      }, 0);
+    });
+  });
+})();
 </script>
 </body>
 </html>

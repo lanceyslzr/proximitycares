@@ -3277,6 +3277,42 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
 }
 </script>
 
+<style>
+/* PC-C3 (2026-12-30). The AI slop pass, from Lance's list of 21 tells. This block comes last so it wins.
+   No frosted glass, no glow, no pulsing dots outside the product demo, no icon boxes in rows. */
+nav, nav.scrolled, #mobile-sticky-cta, .pcb-ov { -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+nav.scrolled { background: var(--navy) !important; }
+.builder-progress-fill, #planCard.pc-compiling::after { box-shadow: none !important; }
+.hero-location-dot, .hero-location-dot::after, #chat-label .dot, #chat-bubble, .chat-online-dot, .chat-online-dot::after,
+.map-city-dot, .map-city-dot::after { animation: none !important; box-shadow: none !important; }
+.hero-location-dot::after, .chat-online-dot::after, .map-city-dot::after { display: none !important; }
+#coverage .pulse-ring-1, #coverage .pulse-ring-2, #coverage .pulse-ring-3, #coverage .pulse-ring-4, #coverage .pulse-ring-5,
+#coverage .pulse-ring-6, #coverage .pulse-ring-7, #coverage .pulse-ring-8 { animation: none !important; opacity: 0 !important; }
+/* reviews: a line saying where the quotes come from */
+.demo-note { text-align: center; margin: 14px auto 4px; font-size: 13px; color: var(--muted, #5b6470); }
+.test-note { margin: 12px auto 40px; max-width: 560px; text-align: center; font-size: 14px; line-height: 1.6; color: rgba(255,255,255,.6); }
+/* founder: four facts as plain rows */
+.about-facts { list-style: none; margin: 0; padding: 0; border-top: 1px solid rgba(255,255,255,.12); width: 100%; max-width: 520px; text-align: left; }
+.about-facts li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; padding: 16px 0; border-bottom: 1px solid rgba(255,255,255,.12); }
+.about-facts strong { font-family: var(--serif); font-size: 22px; font-weight: 400; color: var(--white); }
+.about-facts span { font-size: 15px; color: rgba(255,255,255,.7); }
+/* call to action: one line of facts, no boxes */
+.cta-facts { list-style: none; margin: 40px auto 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 28px; max-width: 840px; }
+.cta-facts li { position: relative; padding-left: 22px; font-size: 15px; color: var(--navy); }
+.cta-facts li::before { content: ""; position: absolute; left: 0; top: .35em; width: 12px; height: 7px; border-left: 2px solid var(--blue); border-bottom: 2px solid var(--blue); transform: rotate(-45deg); }
+/* steps: the photo, the Step pill and the words carry it; no numeral watermark, no icon tile */
+.how-step-num, .how-step-icon { display: none !important; }
+</style>
+<noscript><style>.reveal{opacity:1!important;transform:none!important}</style></noscript>
+<style>
+/* PC-C5 (2026-12-30). Button to progress: while a form sends, its button fills like a bar instead of only
+   changing its words. Off under reduced motion. */
+.is-busy { isolation: isolate; position: relative !important; overflow: hidden !important; cursor: progress !important; }
+.is-busy::after { content: ""; z-index: -1; position: absolute; inset: 0; background: rgba(255,255,255,.22); transform: scaleX(0); transform-origin: left center; pointer-events: none;
+  animation: pcFill 2.4s cubic-bezier(.1,.6,.3,1) forwards; }
+@keyframes pcFill { to { transform: scaleX(.92); } }
+@media (prefers-reduced-motion: reduce) { .is-busy::after { animation: none; transform: scaleX(.92); } }
+</style>
 </head>
 <body>
 <div class="pc-cursor" id="pcCursor"></div>
@@ -3308,16 +3344,15 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
 
 <!-- HERO -->
 <section class="hero">
-  <div class="hero-grain"></div>
-  <canvas id="hero-canvas"></canvas>
+  <!-- PC-C3 (2026-12-30): the starfield canvas and grain behind the hero are gone; the hero is a plain dark band. -->
   <div class="hx-wrap">
   <div class="hero-content">
     <div class="hero-location">
       <div class="hero-location-dot"></div>
       <span class="hero-location-text">Serving Mississauga&nbsp;· Brampton&nbsp;· Caledon&nbsp;· Etobicoke</span>
     </div>
-    <h1 class="hero-h1">Your parent deserves <br>care that <em>shows up</em></h1>
-<p class="hero-sub">Same PSW. Every visit. No agencies, no strangers, no guessing. We started this as PSWs ourselves. That is still how it runs.</p>
+    <h1 class="hero-h1">The same PSW at your parent&rsquo;s door, every visit</h1>
+<p class="hero-sub">Home care in Mississauga, Brampton, Caledon and Etobicoke from an agency started by a PSW, who still works shifts himself.</p>
     <div class="hero-btns">
       <a href="#builder" class="btn-primary">Build your care plan</a>
       <a href="#builder" class="btn-outline" data-book>Book an assessment</a>
@@ -3326,14 +3361,6 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
       <div class="trust-item"><span class="trust-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="var(--blue2)"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg></span>100% five-star reviews</div>
       <div class="trust-item"><span class="trust-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--blue2)" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg></span>First 6 hours free</div>
       <div class="trust-item"><span class="trust-icon"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--blue2)" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg></span>Founded and run by a PSW</div>
-    </div>
-    <!-- Mobile stat strip, hidden on desktop, shows below trust items on mobile -->
-    <div class="hero-mobile-stats">
-      <div class="hms-item"><span class="hms-val">100%</span><span class="hms-lbl">5-star reviews</span></div>
-      <div class="hms-div"></div>
-      <div class="hms-item"><span class="hms-val">Same</span><span class="hms-lbl">PSW every visit</span></div>
-      <div class="hms-div"></div>
-      <div class="hms-item"><span class="hms-val">24hrs</span><span class="hms-lbl">Callback guarantee</span></div>
     </div>
   </div>
     <!-- PCPH1. The owner's photo, 2026-12-29 (his pick A): the words on the left half, the photo on the right half,
@@ -3350,7 +3377,7 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
      ones that were here before. -->
 <section class="builder-section" id="builder">
   <div class="builder-inner">
-    <h2 class="builder-title reveal">Build your parent's <br><em>care plan in minutes</em></h2>
+    <h2 class="builder-title reveal">Build your parent&rsquo;s care plan</h2>
     <p class="builder-sub reveal">Tell us what your loved one needs, pick a package and the days, and book your in-home assessment.</p>
     <ol class="pk-steps" aria-label="Steps"><li>Care</li><li>Package</li><li>Schedule</li><li>Services</li><li>Book</li></ol>
     <div class="pk-col">
@@ -3443,71 +3470,55 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
 <!-- HOW IT WORKS -->
 <section class="how-section" id="how">
   <div class="section-inner">
-    <h2 class="section-title reveal">Care starts in<br><em>3 simple steps</em></h2>
+    <h2 class="section-title reveal">How care starts</h2>
     <div class="steps-grid">
       <div class="how-step">
-        <div class="how-step-num">1</div>
-        <div class="how-step-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg></div>
         <picture class="how-photo"><source type="image/webp" srcset="img/home/how-step1-800-34b29b4c.webp 800w" sizes="(max-width: 900px) 92vw, 340px"><img src="img/home/how-step1-800-3eb27587.jpg" width="800" height="533" alt="A caregiver in blue scrubs holds an older woman's hand as they talk and smile" loading="lazy" decoding="async"></picture>
         <span class="how-step-pill">Step 01</span>
         <h3 class="how-step-title">Tell us what you need</h3>
         <p class="how-step-desc">Fill out our short form or call us directly. We learn about your parent's needs, daily routine, and what matters most to your family.</p>
       </div>
       <div class="how-step">
-        <div class="how-step-num">2</div>
-        <div class="how-step-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></div>
         <picture class="how-photo"><source type="image/webp" srcset="img/home/how-step2-800-22b546af.webp 800w" sizes="(max-width: 900px) 92vw, 340px"><img src="img/home/how-step2-800-c91410db.jpg" width="800" height="533" alt="A caregiver helps an older woman with a cane rise from her sofa at home" loading="lazy" decoding="async"></picture>
         <span class="how-step-pill">Step 02</span>
         <h3 class="how-step-title">We come to you</h3>
         <p class="how-step-desc">We personally visit your home, meet your loved one, and build a customized care plan. We match the right PSW to your parent's personality and specific needs.</p>
       </div>
       <div class="how-step">
-        <div class="how-step-num">3</div>
-        <div class="how-step-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5"><path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"/></svg></div>
         <picture class="how-photo"><source type="image/webp" srcset="img/home/how-step3-800-c66c79fb.webp 800w" sizes="(max-width: 900px) 92vw, 340px"><img src="img/home/how-step3-800-8da4282c.jpg" width="800" height="533" alt="A caregiver hands a glass of water to a smiling older woman resting in bed" loading="lazy" decoding="async"></picture>
         <span class="how-step-pill">Step 03</span>
-        <h3 class="how-step-title">Care starts. You stop worrying.</h3>
-        <p class="how-step-desc">The same PSW shows up on schedule. You get updates after every visit. You have a direct line to your care team. No more guessing. No more worry.</p>
+        <h3 class="how-step-title">Care starts</h3>
+        <p class="how-step-desc">The same PSW shows up on schedule. You get updates after every visit. You have a direct line to your care team.</p>
       </div>
     </div>
   </div>
 </section>
 
-<!-- LIVE FEED -->
-<section class="live-feed-section">
-  <div class="live-feed-inner">
-    <div>
-      <div class="live-feed-label"><span class="live-feed-dot"></span>Happening Right Now</div>
-      <h2 class="live-feed-title">Care that <em>never stops</em><br>working</h2>
-      <p class="live-feed-sub">Every visit confirmed. Every family updated. Every inquiry answered, automatically.</p>
-      <div class="feed-dots" id="feedDots"></div>
-    </div>
-    <div><div class="feed-card-wrap" id="feedWrap"></div></div>
-  </div>
-</section>
+<!-- PC-C1 (2026-12-30): the "Happening Right Now" feed is gone. Its entries were invented, not real activity. -->
 
 <!-- TESTIMONIALS -->
 <section class="test-section">
   <div class="section-inner">
-    <h2 class="section-title reveal" style="color:var(--white)">Real families.<br><em style="color:var(--blue2)">Real results.</em></h2>
+    <h2 class="section-title reveal" style="color:var(--white)">What families wrote on Google</h2>
+    <p class="test-note">Excerpts, quoted as written from our Google listing. 5.0 across 13 reviews.</p>
     <div class="test-grid">
       <div class="test-card">
-        <div class="test-stars">★★★★★</div>
-        <p class="test-quote">"Proximity Care has been a life saver. Meeting with Lance, he made my mom comfortable. He is dependable and goes above and beyond. He understands my needs and tailors it accordingly. When other agencies fall through, his PSWs are there. He has relieved my stress completely."</p>
+        <div class="test-stars" role="img" aria-label="5 out of 5 stars">★★★★★</div>
+        <p class="test-quote">"Proximity Care has been a life saver. I was in need of help to care for my mom with dementia. Meeting with Lance, he made my mom comfortable. &hellip; He has relieved my stress of caring for my mom."</p>
         <div class="test-rule"></div>
-        <div class="test-author"><strong>Jennifer Nguyen</strong>Verified client · Dementia care · Mississauga</div>
+        <div class="test-author"><strong>Jennifer Nguyen</strong>Google review</div>
       </div>
       <div class="test-card">
-        <div class="test-stars">★★★★★</div>
-        <p class="test-quote">"Lance has been a great help for my dad. He goes out of his way to help on what he needs. When my dad was in the hospital, he was the only PSW who stayed in touch. Always on time. A true professional."</p>
+        <div class="test-stars" role="img" aria-label="5 out of 5 stars">★★★★★</div>
+        <p class="test-quote">"Lance has been a great help for my dad and support for our family. &hellip; When my dad was in the hospital he is only PSW that stayed in touch to see how he was doing. He is always on time and is a true professional."</p>
         <div class="test-rule"></div>
-        <div class="test-author"><strong>Harbinger Bhangu</strong>Verified client · Brampton</div>
+        <div class="test-author"><strong>H B</strong>Google review</div>
       </div>
       <div class="test-card">
-        <div class="test-stars">★★★★★</div>
-        <p class="test-quote">"Helpful PSWs at a reasonable price. Our experience was a good one for my dad. The consistency of having the same person every visit made a real difference to his comfort and routine."</p>
+        <div class="test-stars" role="img" aria-label="5 out of 5 stars">★★★★★</div>
+        <p class="test-quote">"Helpful PSWs at a reasonable price. Our experience was a good one for my dad."</p>
         <div class="test-rule"></div>
-        <div class="test-author"><strong>Rick Vardzel</strong>Verified client · Mississauga</div>
+        <div class="test-author"><strong>Rick Vardzel</strong>Google review</div>
       </div>
     </div>
     <div class="test-dots">
@@ -3521,16 +3532,16 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
 <!-- SERVICES -->
 <section class="services-section" id="services">
   <div class="section-inner">
-    <h2 class="section-title reveal">Everything your loved one<br><em>needs, right at home</em></h2>
+    <h2 class="section-title reveal">What a PSW does in your parent&rsquo;s home</h2>
     <!-- PCSVC1. The 12 services were 12 cards, each about 205px tall on a phone with two lines of text
          (3,650px for the section). They are now one list: the name shows, the description opens on tap.
          Native details elements: no script, keyboard and screen reader ready, and the text stays in the page. -->
     <div class="services-list" id="servicesGrid">
       <details class="svc-item"><summary class="svc-sum"><span class="svc-ico"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5"><path d="M20 7H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2z"/><path d="M12 11v2M8 11v2M16 11v2"/></svg></span><h3 class="svc-name">Personal hygiene</h3><svg class="svc-chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><p class="svc-desc">Morning routine, bathing, dressing. Done the same way, by the same person, every time.</p></details>
-      <details class="svc-item"><summary class="svc-sum"><span class="svc-ico"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></svg></span><h3 class="svc-name">Meal preparation</h3><svg class="svc-chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><p class="svc-desc">Real meals prepared at home. Dietary needs respected. No shortcuts.</p></details>
+      <details class="svc-item"><summary class="svc-sum"><span class="svc-ico"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5"><path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2"/><path d="M7 2v20"/><path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3zm0 0v7"/></svg></span><h3 class="svc-name">Meal preparation</h3><svg class="svc-chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><p class="svc-desc">Meals cooked in the home, made to your parent&rsquo;s diet.</p></details>
       <details class="svc-item"><summary class="svc-sum"><span class="svc-ico"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5"><path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/></svg></span><h3 class="svc-name">Medication reminders</h3><svg class="svc-chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><p class="svc-desc">Right medication, right time. Logged every visit.</p></details>
       <details class="svc-item"><summary class="svc-sum"><span class="svc-ico"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5"><circle cx="12" cy="5" r="2"/><path d="M12 7v8M8 19h8M10 13l-2 6M14 13l2 6"/></svg></span><h3 class="svc-name">Mobility assistance</h3><svg class="svc-chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><p class="svc-desc">Safe transfers and walking support. Fall prevention built into every visit. <a class="svc-more" href="/post-hospital-care.html">Care after a hospital stay</a></p></details>
-      <details class="svc-item"><summary class="svc-sum"><span class="svc-ico"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><h3 class="svc-name">Companionship</h3><svg class="svc-chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><p class="svc-desc">Real conversation. Real connection. Isolation is its own health risk and we take that seriously.</p></details>
+      <details class="svc-item"><summary class="svc-sum"><span class="svc-ico"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg></span><h3 class="svc-name">Companionship</h3><svg class="svc-chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><p class="svc-desc">Someone to talk with and spend the visit with. Isolation is its own health risk and we take that seriously.</p></details>
       <details class="svc-item"><summary class="svc-sum"><span class="svc-ico"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5"><rect x="1" y="3" width="15" height="13" rx="2"/><path d="M16 8h4l3 3v5h-7V8z"/><circle cx="5.5" cy="18.5" r="2.5"/><circle cx="18.5" cy="18.5" r="2.5"/></svg></span><h3 class="svc-name">Accompany to appointments</h3><svg class="svc-chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><p class="svc-desc">We go with them to appointments. They never navigate it alone.</p></details>
       <details class="svc-item"><summary class="svc-sum"><span class="svc-ico"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg></span><h3 class="svc-name">Light housekeeping</h3><svg class="svc-chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><p class="svc-desc">Clean, safe home maintained during each visit.</p></details>
       <details class="svc-item"><summary class="svc-sum"><span class="svc-ico"><svg aria-hidden="true" width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="var(--blue)" stroke-width="1.5"><path d="M9.5 2a4.5 4.5 0 0 1 4.5 4.5v1a4.5 4.5 0 0 1-9 0v-1A4.5 4.5 0 0 1 9.5 2z"/><path d="M14 6.5a4 4 0 0 1 4 4v.5a4 4 0 0 1-4 4"/><path d="M5.5 14c-1.5.5-3 2-3 4v1h14v-1c0-2-1.5-3.5-3-4"/></svg></span><h3 class="svc-name">Dementia support</h3><svg class="svc-chev" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3.5 6l4.5 4.5L12.5 6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></summary><p class="svc-desc">Consistent routines and patient engagement. Designed specifically for memory conditions. <a class="svc-more" href="/dementia-care.html">About dementia care at home</a></p></details>
@@ -3559,32 +3570,17 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
 <section class="about-section" id="about">
   <div class="about-grid">
     <div>
-      <h2 class="about-title reveal">Started as a PSW.<br><em>Built the agency he wished existed.</em></h2>
-      <p class="about-body reveal">Lance Salazar founded Proximity Care Services after years as a PSW himself, personally caring for dozens of seniors across Peel Region. He saw firsthand how chaotic and unreliable home care could be. Different PSWs every week. Families left in the dark. Seniors treated like a shift on a schedule.</p>
+      <h2 class="about-title reveal">A PSW started this agency, and still works in it</h2>
+      <p class="about-body reveal">Lance Salazar founded Proximity Care Services after years as a PSW himself, personally caring for dozens of seniors across Peel Region. He saw firsthand how often families got a different PSW every week and heard nothing after a visit, so he built an agency that works the other way.</p>
       <a href="#builder" class="btn-primary reveal" style="display:inline-block" data-book>Book an assessment</a>
     </div>
-    <div class="about-img-wrap reveal">
-      <div class="about-img-frame">
-        <div class="about-img-inner">
-          <svg width="64" height="64" viewBox="0 0 24 24" fill="none" stroke="rgba(106,158,170,0.6)" stroke-width="1"><circle cx="12" cy="8" r="4"/><path d="M4 20c0-4 3.6-7 8-7s8 3 8 7"/><path d="M16 6a4 4 0 0 1 0 6"/><path d="M20 19c0-2.5-1.5-4.5-4-5.5"/></svg>
-          <div class="about-img-name">Lance Salazar</div>
-          <div class="about-img-role">Founder &amp; PSW · Proximity Care Services</div>
-        </div>
-        <div class="about-stats">
-          <div class="about-stat"><div class="about-stat-val">100%</div><div class="about-stat-lbl">5-star reviews</div></div>
-          <div class="about-stat"><div class="about-stat-val">6hrs</div><div class="about-stat-lbl">Free with assessment</div></div>
-          <div class="about-stat"><div class="about-stat-val">Same</div><div class="about-stat-lbl">PSW every visit</div></div>
-          <div class="about-stat"><div class="about-stat-val">24/7</div><div class="about-stat-lbl">Direct access</div></div>
-        </div>
-      </div>
-    </div>
-    <!-- Mobile-only stats strip, shown below 900px when frame is hidden -->
-    <div class="about-mobile-stats">
-      <div class="about-stat"><div class="about-stat-val">100%</div><div class="about-stat-lbl">5-star reviews</div></div>
-      <div class="about-stat"><div class="about-stat-val">6hrs</div><div class="about-stat-lbl">Free with assessment</div></div>
-      <div class="about-stat"><div class="about-stat-val">Same</div><div class="about-stat-lbl">PSW every visit</div></div>
-      <div class="about-stat"><div class="about-stat-val">24/7</div><div class="about-stat-lbl">Direct access</div></div>
-    </div>
+    <!-- PC-C3 (2026-12-30): the placeholder avatar card and the big-number grids are one plain list now. -->
+    <ul class="about-facts reveal">
+      <li><strong>5.0 on Google</strong><span>across 13 reviews</span></li>
+      <li><strong>First 6 hours free</strong><span>with the $449 in-home assessment</span></li>
+      <li><strong>The same PSW</strong><span>every visit</span></li>
+      <li><strong>A direct line</strong><span>to your care team, 24/7</span></li>
+    </ul>
   </div>
 </section>
 
@@ -3623,16 +3619,16 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
 <!-- CTA -->
 <section class="cta-section">
   <div class="cta-inner">
-    <h2 class="cta-title reveal">Still running your family on group chats<br>and <em>hoping for the best?</em></h2>
+    <h2 class="cta-title reveal">Book an assessment at your parent&rsquo;s home</h2>
     <p class="cta-sub reveal">Book an in-home assessment. We come to you, meet your loved one, build a real care plan and match the right PSW. Your first 6&nbsp;hours of care are free.</p>
     <div class="reveal"><a href="#builder" class="btn-primary" style="font-size:13px;padding:18px 48px" data-book>Book an assessment</a></div>
     <picture class="cta-photo reveal"><source type="image/webp" srcset="img/home/care-visit-800-2ba94261.webp 800w, img/home/care-visit-1600-6c721929.webp 1600w" sizes="(max-width: 900px) 100vw, 840px"><img src="img/home/care-visit-800-4cfc47b4.jpg" srcset="img/home/care-visit-800-4cfc47b4.jpg 800w, img/home/care-visit-1600-8606a48b.jpg 1600w" sizes="(max-width: 900px) 100vw, 840px" width="800" height="450" alt="An older person's hand held gently in another's" loading="lazy" decoding="async"></picture>
-    <div class="cta-badges reveal">
-      <div class="cta-badge"><div class="cta-badge-icon">✓</div><span class="cta-badge-label">First 6 hours free</span></div>
-      <div class="cta-badge"><div class="cta-badge-icon">✓</div><span class="cta-badge-label">No contracts</span><span class="cta-badge-sub">Month to month, cancel anytime</span></div>
-      <div class="cta-badge"><div class="cta-badge-icon">✓</div><span class="cta-badge-label">24 hour callback</span><span class="cta-badge-sub">Sometimes sooner when a slot opens up</span></div>
-      <div class="cta-badge"><div class="cta-badge-icon">✓</div><span class="cta-badge-label">Same PSW every visit</span><span class="cta-badge-sub">No strangers, no surprises</span></div>
-    </div>
+    <ul class="cta-facts reveal">
+      <li>First 6 hours free</li>
+      <li>No contracts, month to month</li>
+      <li>A call back within 24 hours</li>
+      <li>The same PSW every visit</li>
+    </ul>
   </div>
 </section>
 
@@ -3640,11 +3636,11 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
 <section class="map-section" id="coverage">
   <div class="map-inner">
     <div class="map-info">
-      <div><h2 class="live-feed-title">Right here in <em>Peel&nbsp;Region and Etobicoke</em></h2><p class="live-feed-sub" style="margin-bottom:32px">A call back within 24 hours. Local caregivers. Families in Mississauga, Brampton, Caledon and Etobicoke trust Proximity Care.</p></div>
-      <div class="map-city-item"><div class="map-city-dot" style="background:#6a9eaa;box-shadow:0 0 8px #6a9eaa"></div><div><a class="map-city-name" href="/home-care-mississauga.html">Mississauga</a><div class="map-city-desc">Port&nbsp;Credit&nbsp;· Streetsville&nbsp;· Meadowvale&nbsp;· Erin&nbsp;Mills</div></div></div>
-      <div class="map-city-item"><div class="map-city-dot" style="background:#e8b84b;box-shadow:0 0 8px #e8b84b"></div><div><a class="map-city-name" href="/home-care-brampton.html">Brampton</a><div class="map-city-desc">Churchville&nbsp;· Heart&nbsp;Lake&nbsp;· Bramalea&nbsp;· Springdale</div></div></div>
-      <div class="map-city-item"><div class="map-city-dot" style="background:#4a9de8;box-shadow:0 0 8px #4a9de8"></div><div><a class="map-city-name" href="/home-care-caledon.html">Caledon</a><div class="map-city-desc">Bolton&nbsp;· Caledon&nbsp;East&nbsp;· Inglewood&nbsp;· Palgrave</div></div></div>
-      <div class="map-city-item"><div class="map-city-dot" style="background:#5aaa7a;box-shadow:0 0 8px #5aaa7a"></div><div><a class="map-city-name" href="/home-care-etobicoke.html">Etobicoke</a></div></div>
+      <div><h2 class="live-feed-title">Where we provide care</h2><p class="live-feed-sub" style="margin-bottom:32px">A call back within 24 hours. Local caregivers. Families in Mississauga, Brampton, Caledon and Etobicoke trust Proximity Care.</p></div>
+      <div class="map-city-item"><div class="map-city-dot" style="background:#6a9eaa"></div><div><a class="map-city-name" href="/home-care-mississauga.html">Mississauga</a><div class="map-city-desc">Port&nbsp;Credit&nbsp;· Streetsville&nbsp;· Meadowvale&nbsp;· Erin&nbsp;Mills</div></div></div>
+      <div class="map-city-item"><div class="map-city-dot" style="background:#e8b84b"></div><div><a class="map-city-name" href="/home-care-brampton.html">Brampton</a><div class="map-city-desc">Churchville&nbsp;· Heart&nbsp;Lake&nbsp;· Bramalea&nbsp;· Springdale</div></div></div>
+      <div class="map-city-item"><div class="map-city-dot" style="background:#4a9de8"></div><div><a class="map-city-name" href="/home-care-caledon.html">Caledon</a><div class="map-city-desc">Bolton&nbsp;· Caledon&nbsp;East&nbsp;· Inglewood&nbsp;· Palgrave</div></div></div>
+      <div class="map-city-item"><div class="map-city-dot" style="background:#5aaa7a"></div><div><a class="map-city-name" href="/home-care-etobicoke.html">Etobicoke</a></div></div>
     </div>
     <div class="map-svg-wrap">
       <svg viewBox="0 0 420 460" xmlns="http://www.w3.org/2000/svg"><rect width="420" height="460" fill="#0d1928" rx="8"/><g stroke="#3d7a8a" stroke-width="0.5" opacity="0.4"><line x1="0" y1="80" x2="420" y2="80"/><line x1="0" y1="160" x2="420" y2="160"/><line x1="0" y1="240" x2="420" y2="240"/><line x1="0" y1="320" x2="420" y2="320"/><line x1="0" y1="400" x2="420" y2="400"/><line x1="84" y1="0" x2="84" y2="460"/><line x1="168" y1="0" x2="168" y2="460"/><line x1="252" y1="0" x2="252" y2="460"/><line x1="336" y1="0" x2="336" y2="460"/></g><path d="M 0 400 Q 80 380 160 395 Q 240 410 320 390 Q 380 378 420 392 L 420 460 L 0 460 Z" fill="#0a1e38" opacity="0.8"/><text x="160" y="438" font-family="'Jost',sans-serif" font-size="9" fill="rgba(196,216,222,0.7)" letter-spacing="3" text-anchor="middle">LAKE ONTARIO</text><path d="M 60 60 L 340 60 L 360 120 L 370 200 L 340 280 L 300 340 L 240 370 L 180 372 L 120 340 L 80 280 L 60 200 Z" fill="rgba(106,158,170,0.35)" stroke="#6a9eaa" stroke-width="1.5" stroke-dasharray="6 4" opacity="0.6"/><text x="210" y="86" font-family="'Jost',sans-serif" font-size="9" fill="rgba(196,216,222,0.7)" letter-spacing="3" text-anchor="middle">PEEL REGION</text><g fill="none"><path class="connect-line" d="M 165 305 Q 195 270 210 230" stroke="#6a9eaa" stroke-width="1" stroke-dasharray="4 3" opacity="0.45"/><path class="connect-line connect-line-2" d="M 210 230 Q 230 185 255 148" stroke="#e8b84b" stroke-width="1" stroke-dasharray="4 3" opacity="0.45"/><path class="connect-line connect-line-3" d="M 165 305 Q 215 240 255 148" stroke="#4a9de8" stroke-width="0.7" stroke-dasharray="3 5" opacity="0.25"/></g><g class="pin-drop pin-drop-1"><circle cx="165" cy="308" r="10" fill="none" stroke="#6a9eaa" stroke-width="1.5" class="pulse-ring-1"/><circle cx="165" cy="308" r="10" fill="none" stroke="#6a9eaa" stroke-width="1" class="pulse-ring-2"/><circle cx="165" cy="308" r="22" fill="rgba(106,158,170,0.08)"/><circle cx="165" cy="308" r="8" fill="#6a9eaa" opacity="0.9"/><circle cx="165" cy="308" r="4" fill="white" opacity="0.9"/><line x1="165" y1="300" x2="165" y2="284" stroke="#6a9eaa" stroke-width="1.5" opacity="0.7"/><polygon points="165,278 161,287 169,287" fill="#6a9eaa" opacity="0.8"/></g><g class="pin-drop pin-drop-1"><rect x="118" y="328" width="96" height="20" rx="3" fill="rgba(106,158,170,0.15)" stroke="rgba(106,158,170,0.3)" stroke-width="0.8"/><text x="166" y="342" font-family="'Jost',sans-serif" font-size="9" fill="rgba(255,255,255,0.85)" letter-spacing="1.5" text-anchor="middle" font-weight="500">MISSISSAUGA</text></g><g class="pin-drop pin-drop-2"><circle cx="210" cy="232" r="8" fill="none" stroke="#e8b84b" stroke-width="1.5" class="pulse-ring-3"/><circle cx="210" cy="232" r="8" fill="none" stroke="#e8b84b" stroke-width="1" class="pulse-ring-4"/><circle cx="210" cy="232" r="18" fill="rgba(232,184,75,0.07)"/><circle cx="210" cy="232" r="7" fill="#e8b84b" opacity="0.9"/><circle cx="210" cy="232" r="3.5" fill="white" opacity="0.9"/><line x1="210" y1="225" x2="210" y2="210" stroke="#e8b84b" stroke-width="1.5" opacity="0.7"/><polygon points="210,204 206,213 214,213" fill="#e8b84b" opacity="0.8"/></g><g class="pin-drop pin-drop-2"><rect x="172" y="250" width="76" height="20" rx="3" fill="rgba(232,184,75,0.12)" stroke="rgba(232,184,75,0.3)" stroke-width="0.8"/><text x="210" y="264" font-family="'Jost',sans-serif" font-size="9" fill="rgba(255,255,255,0.85)" letter-spacing="1.5" text-anchor="middle" font-weight="500">BRAMPTON</text></g><g class="pin-drop pin-drop-3"><circle cx="255" cy="150" r="7" fill="none" stroke="#4a9de8" stroke-width="1.5" class="pulse-ring-5"/><circle cx="255" cy="150" r="7" fill="none" stroke="#4a9de8" stroke-width="1" class="pulse-ring-6"/><circle cx="255" cy="150" r="15" fill="rgba(106,158,170,0.07)"/><circle cx="255" cy="150" r="6" fill="#4a9de8" opacity="0.9"/><circle cx="255" cy="150" r="3" fill="white" opacity="0.9"/><line x1="255" y1="144" x2="255" y2="130" stroke="#4a9de8" stroke-width="1.5" opacity="0.7"/><polygon points="255,124 251,133 259,133" fill="#4a9de8" opacity="0.8"/></g><g class="pin-drop pin-drop-3"><rect x="221" y="168" width="68" height="20" rx="3" fill="rgba(106,158,170,0.12)" stroke="rgba(106,158,170,0.3)" stroke-width="0.8"/><text x="255" y="182" font-family="'Jost',sans-serif" font-size="9" fill="rgba(255,255,255,0.85)" letter-spacing="1.5" text-anchor="middle" font-weight="500">CALEDON</text></g><g fill="none"><path class="connect-line connect-line-4" d="M 165 305 Q 262 342 358 314" stroke="#5aaa7a" stroke-width="1" stroke-dasharray="4 3" opacity="0.45"/></g><g class="pin-drop pin-drop-4"><circle cx="358" cy="314" r="7" fill="none" stroke="#5aaa7a" stroke-width="1.5" class="pulse-ring-7"/><circle cx="358" cy="314" r="7" fill="none" stroke="#5aaa7a" stroke-width="1" class="pulse-ring-8"/><circle cx="358" cy="314" r="15" fill="rgba(90,170,122,0.07)"/><circle cx="358" cy="314" r="6" fill="#5aaa7a" opacity="0.9"/><circle cx="358" cy="314" r="3" fill="white" opacity="0.9"/><line x1="358" y1="308" x2="358" y2="294" stroke="#5aaa7a" stroke-width="1.5" opacity="0.7"/><polygon points="358,288 354,297 362,297" fill="#5aaa7a" opacity="0.8"/></g><g class="pin-drop pin-drop-4"><rect x="316" y="332" width="84" height="20" rx="3" fill="rgba(90,170,122,0.12)" stroke="rgba(90,170,122,0.3)" stroke-width="0.8"/><text x="358" y="346" font-family="'Jost',sans-serif" font-size="9" fill="rgba(255,255,255,0.85)" letter-spacing="1.5" text-anchor="middle" font-weight="500">ETOBICOKE</text></g></svg>
@@ -3658,7 +3654,7 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
 <section class="powered-section" id="powered">
   <div class="powered-inner">
     <div class="powered-eyebrow reveal">Powered by Proximity Systems</div>
-    <h2 class="powered-title reveal">Care you can <em>actually see</em></h2>
+    <h2 class="powered-title reveal">See each visit as it happens</h2>
     <p class="powered-sub reveal">Most home care leaves families guessing. Our system keeps you informed after every visit, so you always know your caregiver arrived, what they did, and how your loved one is doing.</p>
     <div class="flow-demo-mount reveal">
   <div id="flow-demo-wrap" style="position:relative;width:100%;max-width:900px;margin:0 auto;border-radius:14px;border:1px solid rgba(90,173,160,.2);box-shadow:0 12px 60px rgba(0,0,0,.6);overflow:hidden;z-index:2;">
@@ -3674,7 +3670,7 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
       </div>
       <div id="stageLabel" style="font-family:'DM Mono',monospace;font-size:8px;letter-spacing:2.5px;text-transform:uppercase;color:rgba(90,173,160,.65);transition:opacity .3s;">Initializing...</div>
       <div class="lp-live" style="display:flex;align-items:center;gap:5px;font-family:'DM Mono',monospace;font-size:7.5px;letter-spacing:2px;text-transform:uppercase;color:#6a9eaa;">
-        <div style="width:5px;height:5px;border-radius:50%;background:#3fb950;box-shadow:0 0 8px #3fb950;animation:lp-glow-g 2s infinite;"></div>Running Live
+        <div style="width:5px;height:5px;border-radius:50%;background:#3fb950;"></div>Sample visit
       </div>
       <div id="stageProgress" style="position:absolute;bottom:0;left:0;height:2px;background:linear-gradient(90deg,#6a9eaa,#3fb950);width:0%;transition:width .1s linear;"></div>
     </div>
@@ -3707,7 +3703,7 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
       <div class="lp-phone lp-psw" id="pswPhone">
           <div class="lp-notch"><div class="lp-notch-bar"></div></div>
           <div class="lp-time">8:00</div>
-          <div class="lp-status">5G ▪ 🔋</div>
+          <div class="lp-status">5G <svg aria-hidden="true" width="16" height="9" viewBox="0 0 16 9" fill="none" stroke="currentColor" stroke-width="1"><rect x=".5" y=".5" width="13" height="8" rx="1.5"/><rect x="2" y="2" width="9" height="5" rx=".5" fill="currentColor" stroke="none"/><path d="M15 3v3"/></svg></div>
           <div class="lp-label">PSW Portal · Maria</div>
           <div class="lp-body" id="pswBody">
             <!-- REBUILT 1:1 WITH psw-portal.html. Every label string-matched
@@ -3828,7 +3824,7 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
         <div class="lp-phone lp-fam" id="famPhone">
           <div class="lp-notch"><div class="lp-notch-bar"></div></div>
           <div class="lp-time">8:02</div>
-          <div class="lp-status">5G ▪ 🔋</div>
+          <div class="lp-status">5G <svg aria-hidden="true" width="16" height="9" viewBox="0 0 16 9" fill="none" stroke="currentColor" stroke-width="1"><rect x=".5" y=".5" width="13" height="8" rx="1.5"/><rect x="2" y="2" width="9" height="5" rx=".5" fill="currentColor" stroke="none"/><path d="M15 3v3"/></svg></div>
           <div class="lp-label">Family Portal · Emma</div>
           <div class="lp-body" id="famBody" style="position:relative;">
             <!-- REBUILT 1:1 WITH family.html. Every label string-matched in
@@ -3840,7 +3836,7 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
                  "Your Loved One" and "GPS confirmed" are NOT here: both
                  return ZERO hits in the real portal. The family sees ARRIVAL,
                  not the mechanism. Timeline ids unchanged. -->
-            <div class="lp-push" id="pushNotif"><div class="lp-push-icon">🏠</div><div><div class="lp-push-title">Maria has arrived</div><div class="lp-push-body">Eleanor Bishop · Arrived 08:02</div></div><div class="lp-push-time">08:02</div></div>
+            <div class="lp-push" id="pushNotif"><div class="lp-push-icon"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg></div><div><div class="lp-push-title">Maria has arrived</div><div class="lp-push-body">Eleanor Bishop · Arrived 08:02</div></div><div class="lp-push-time">08:02</div></div>
             <div class="lp-fam-head"><div class="lp-fam-brand">Proximity <span>Care</span></div><div class="lp-fam-sub">Family Portal</div></div>
             <div class="lp-eta" id="famEta"><div class="lp-eta-dot"></div><div class="lp-eta-txt" id="famEtaTxt">Your PSW is on the way</div></div>
             <div class="lp-client-card"><div class="lp-rc-label">Care Summary</div><div class="lp-rc-name">Eleanor Bishop</div><div class="lp-rc-last"><div class="lp-rc-ldot"></div>Today · 08:00 to 16:00</div></div>
@@ -3885,7 +3881,7 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
           <div class="lp-road lp-road-v" style="left:50%"></div>
           <div class="lp-road lp-road-v" style="left:75%"></div>
           <div class="lp-map-city">MISSISSAUGA</div>
-          <div class="lp-client-pin" id="clientPin" style="top:42%;left:44%;transform:translate(-50%,-50%);"><div class="lp-client-circle">🏠</div></div>
+          <div class="lp-client-pin" id="clientPin" style="top:42%;left:44%;transform:translate(-50%,-50%);"><div class="lp-client-circle"><svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10l9-7 9 7v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z"/><path d="M9 21v-7h6v7"/></svg></div></div>
           <div class="lp-psw-pin" id="pswPin" style="top:38%;left:50%;transform:translate(-50%,-50%);">
             <div class="lp-pin-circle">CH<div class="lp-pin-ring"></div><div class="lp-pin-ring2"></div></div>
             <div class="lp-pin-label">On site · 12m</div>
@@ -3924,6 +3920,8 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
 
   </div><!-- /flow-demo-wrap -->
 </div>
+    <!-- PC-C1 (2026-12-30): the demo is a recording of the portals with made up people; it says so. -->
+    <p class="demo-note">A sample visit. The people, places and numbers in it are made up.</p>
     <a class="powered-link" href="https://proximitysystems.ca" target="_blank" rel="noopener">See the technology behind your care</a>
   </div>
 </section>
@@ -3933,7 +3931,7 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
     <div class="footer-top">
       <div>
         <div class="footer-logo">Proximity <em>Care Services</em></div>
-        <p class="footer-desc">In-home senior care for families in Mississauga, Brampton, Caledon and Etobicoke. Consistent PSWs. Real communication. Care that actually works.</p>
+        <p class="footer-desc">In-home senior care for families in Mississauga, Brampton, Caledon and Etobicoke, with the same PSW every visit and an update after each one.</p>
         <div class="footer-contact">
           <a href="tel:6473828047"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.47 2 2 0 0 1 3.6 1.27h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L7.91 9a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg> 647-382-8047</a>
           <a href="mailto:healthcareproximity@gmail.com"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg> healthcareproximity@gmail.com</a>
@@ -3989,7 +3987,7 @@ a.map-city-name:focus-visible{ outline:none; } a.map-city-name:focus-visible::af
   <div class="chat-head">
     <div class="chat-av">P</div>
     <div class="chat-info"><h4>Proximity Care</h4><p><span class="chat-online-dot"></span>Online, here to help</p></div>
-    <button class="chat-close-btn" onclick="toggleChat()">✕</button>
+    <button class="chat-close-btn" aria-label="Close chat" onclick="toggleChat()">✕</button>
   </div>
   <div class="chat-msgs" id="cmsgs" data-lenis-prevent>
     <div class="cmsg b"><div class="cbub">Hi there. I'm here to help you find the right care. Who are you looking for care for?</div></div>
@@ -4351,25 +4349,7 @@ function pkLeadFields(){
   pkRender();
 }());
 
-/* ── LIVE FEED ── */
-(function(){
-  const items=[
-    {icon:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4a9de8" stroke-width="2"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>',title:'Visit confirmed',meta:'Luz P. · Mississauga · 8hrs today',time:'just now'},
-    {icon:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4a9de8" stroke-width="2"><path d="M18 20V10"/><path d="M12 20V4"/><path d="M6 20v-6"/></svg>',title:'New inquiry received',meta:'Chen family · Brampton · Standard care',time:'2 min ago'},
-    {icon:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4a9de8" stroke-width="2"><path d="M9 5H7a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-2"/><rect x="9" y="3" width="6" height="4" rx="1"/><path d="M9 12h6M9 16h4"/></svg>',title:'Care plan updated',meta:'Harold V. · Caledon · Dementia support',time:'8 min ago'},
-    {icon:'<svg width="14" height="14" viewBox="0 0 24 24" fill="#4a9de8"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>',title:'5-star review left',meta:'Jennifer N. · Mississauga · Verified client',time:'14 min ago'},
-    {icon:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4a9de8" stroke-width="2"><path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><polyline points="9 22 9 12 15 12 15 22"/></svg>',title:'Assessment booked',meta:'Nguyen family · Brampton · Wednesday 10am',time:'22 min ago'},
-    {icon:'<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#4a9de8" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07A19.5 19.5 0 0 1 4.69 12 19.79 19.79 0 0 1 1.61 3.47 2 2 0 0 1 3.6 1.27h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L7.91 9a16 16 0 0 0 6 6l.92-.92a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/></svg>',title:'Family update sent',meta:'Vardzel family · Mississauga · Weekly summary',time:'1 hr ago'},
-  ];
-  let fi=0;
-  const fw=document.getElementById('feedWrap');
-  const fd=document.getElementById('feedDots');
-  if(!fw||!fd)return;
-  items.forEach((_,i)=>{const d=document.createElement('button');d.className='feed-dot-btn'+(i===0?' active':'');d.setAttribute('aria-label','Show update '+(i+1)+' of '+items.length);d.onclick=()=>sf(i);fd.appendChild(d);});
-  items.forEach((item,i)=>{const c=document.createElement('div');c.className='feed-card'+(i===0?' feed-active':'');c.id='fc'+i;c.innerHTML=`<div class="feed-card-icon">${item.icon}</div><div class="feed-card-text"><div class="feed-card-title">${item.title}</div><div class="feed-card-meta">${item.meta}</div></div><div class="feed-card-time">${item.time}</div>`;fw.appendChild(c);});
-  function sf(i){document.querySelectorAll('.feed-card').forEach(c=>c.classList.remove('feed-active'));document.querySelectorAll('.feed-dot-btn').forEach(d=>d.classList.remove('active'));document.getElementById('fc'+i).classList.add('feed-active');fd.children[i].classList.add('active');fi=i;}
-  setInterval(()=>sf((fi+1)%items.length),3500);
-})();
+/* PC-C1 (2026-12-30): the live feed script and its invented entries are gone. */
 
 /* ════════════════════════════════════════
    CHATBOT, AI INTAKE + STRUCTURED BOOKING
@@ -5880,6 +5860,42 @@ if(wrap){
     el.addEventListener('keydown',function(e){ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); el.click(); } });
   });
 }catch(e){ console.warn('a11y kbd isolated:',e); }})();
+</script>
+<script>
+/* PC-C5 (2026-12-30). Two crafted transitions from Lance's list; each fails alone, the page works without them.
+   1. Button to progress: a send button that disables itself and says Booking... or Submitting... fills like a bar.
+   2. Reveal with a mask: the phone menu opens as a circle growing out of the menu button. */
+(function(){
+  var still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  function safe(f){ try { f(); } catch (e) { console.warn('PC-C5 isolated:', e); } }
+  safe(function(){
+    document.addEventListener('click', function(e){
+      var b = e.target.closest && e.target.closest('button'); if (!b) return;
+      setTimeout(function(){
+        if (!b.disabled || !/^(Booking|Submitting)/.test(b.textContent.trim())) return;
+        b.classList.add('is-busy');
+        var mo = new MutationObserver(function(){
+          if (!b.disabled || !/^(Booking|Submitting)/.test(b.textContent.trim()) || !b.isConnected) { b.classList.remove('is-busy'); mo.disconnect(); }
+        });
+        mo.observe(b, { attributes: true, attributeFilter: ['disabled'], childList: true, characterData: true, subtree: true });
+      }, 0);
+    }, true);
+  });
+  safe(function(){
+    var btn = document.getElementById('hamburger') || document.querySelector('.hamburger, .nav-burger, [onclick*="toggleMenu"]');
+    var menu = document.getElementById('mobile-menu');
+    if (!btn || !menu || still || !Element.prototype.animate) return;
+    btn.addEventListener('click', function(){
+      setTimeout(function(){
+        if (!menu.classList.contains('open') || !menu.offsetHeight) return;
+        var b = btn.getBoundingClientRect(), m = menu.getBoundingClientRect();
+        var x = Math.round(b.left + b.width / 2 - m.left), y = Math.round(b.top + b.height / 2 - m.top);
+        menu.animate([{ clipPath: 'circle(0px at ' + x + 'px ' + y + 'px)' }, { clipPath: 'circle(150% at ' + x + 'px ' + y + 'px)' }],
+          { duration: 380, easing: 'cubic-bezier(.3,.7,.2,1)' });
+      }, 0);
+    });
+  });
+})();
 </script>
 </body>
 </html>
