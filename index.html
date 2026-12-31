@@ -4564,7 +4564,7 @@ async function submitBooking(value) {
   }
   showChips(CHIP_SETS.post_book);
 
-  // After booking the chat answers questions: the request below sends mode 'qa' once bookingComplete is set.
+  // After booking the chat answers questions: the request below sends mode 'booked' (CHAT1B) once bookingComplete is set.
 }
 
 /* ── UI HELPERS ── */
@@ -4654,7 +4654,7 @@ async function sendChat(text) {
       body:JSON.stringify({
         operator_id:'proximity-care',
         messages: chatHistory,
-        mode: (qaMode || bookingComplete) ? 'qa' : 'intake'
+        mode: bookingComplete ? 'booked' : (qaMode ? 'qa' : 'intake')
       })
     });
     var data = await response.json();
