@@ -3945,7 +3945,7 @@ nav.scrolled { background: var(--navy) !important; }
           <li><a href="#how">How it works</a></li>
           <li><a href="#about">About us</a></li>
           <li><a href="#builder" data-book>Book an assessment</a></li>
-          <li><a href="chatbot.html">Talk to our 24/7&nbsp;care&nbsp;agent</a></li>
+          <li><a href="#chat" data-open-chat>Ask our assistant</a></li>
         </ul>
       </div>
       <div>
@@ -3980,17 +3980,17 @@ nav.scrolled { background: var(--navy) !important; }
 
 <!-- CHATBOT -->
 <div id="chat-widget">
-  <span id="chat-label"><span class="dot"></span>We're online</span>
+  <span id="chat-label">Ask our assistant</span>
   <div id="chat-bubble" onclick="toggleChat()"><svg viewBox="0 0 24 24"><path d="M20 2H4c-1.1 0-2 .9-2 2v18l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2z"/></svg></div>
 </div>
 <div id="chat-overlay" data-lenis-prevent>
   <div class="chat-head">
     <div class="chat-av">P</div>
-    <div class="chat-info"><h4>Proximity Care</h4><p><span class="chat-online-dot"></span>Online, here to help</p></div>
+    <div class="chat-info"><h4>Proximity Care</h4><p>Automated assistant</p></div>
     <button class="chat-close-btn" aria-label="Close chat" onclick="toggleChat()">✕</button>
   </div>
   <div class="chat-msgs" id="cmsgs" data-lenis-prevent>
-    <div class="cmsg b"><div class="cbub">Hi there. I'm here to help you find the right care. Who are you looking for care for?</div></div>
+    <div class="cmsg b"><div class="cbub">Hi there. I'm Proximity Care's automated assistant. Who are you looking for care for?</div></div>
   </div>
   <div id="typing" style="display:none"><span></span><span></span><span></span></div>
   <div class="chat-chips" id="chat-chips"></div>
@@ -4357,83 +4357,12 @@ function pkLeadFields(){
    Phase 2: Inline booking form with calendar
 ════════════════════════════════════════ */
 
-var CHAT_SYSTEM = `You are the care intake assistant for Proximity Care Services, a premium in-home senior care agency run by a working PSW in Peel Region, Ontario. The founder is a working PSW who founded this agency because he saw how unreliable and impersonal other agencies were. He personally visits every new client's home for an in-home assessment before care begins.
+/* CHAT1W (2026-12-31): the chat's instructions live on the server (proximity-agent chat/website-prompts.js, CHAT1).
+   The page sends only which part of the chat it is in: mode 'intake' or 'qa'. */
 
-WHAT MAKES PROXIMITY CARE DIFFERENT:
-- Same PSW every single visit, no rotating strangers
-- We personally match the caregiver to the client's personality
-- We visit every new client's home for an in-home assessment before care starts
-- Families get updates after every visit
-- 100 percent five-star reviews from every family served
-- The first 6 hours of care are free with the $449 in-home assessment
-
-SERVICE AREA: Mississauga, Brampton, Caledon and Etobicoke, Ontario
-
-SERVICES: Personal hygiene and grooming, meal preparation, medication reminders, mobility assistance and fall prevention, companionship, accompany to medical appointments, light housekeeping, dementia and memory care, post-hospital recovery support, respite care, live in care, 24 hour care, overnight care.
-
-PRICING, by package:
-- Visit: $60 for 2 hours, in the morning (7am to 10am), noon (12pm to 3pm) or evening (6pm to 9pm) window
-- 6 hour day: $180, 2 hours each in the morning, noon and evening windows, or one 6 hour respite visit any time between 7am and 10pm
-- Overnight: $180 for any 6 hours between 10pm and 7am
-- Full day: 8 hours or more in one day at $25 an hour
-- 12 to 24 hour care: 12 or 24 hours a day with 1 to 2 PSWs rotating, quoted at the assessment
-- Live-in: $440 a day
-- Extra hours on any package: $25 each
-- In-home assessment: $449, includes the PSW match, training, a walkthrough and the first 6 hours of care free
-
-TONE:
-- Warm and knowledgeable, like a trusted neighbor
-- If someone sounds stressed, acknowledge that first in one sentence
-- Keep replies 2 sentences maximum unless they ask for detail
-- Never use bullet points, write conversationally
-- Never use em dashes or hyphens for emphasis, write in plain sentences
-- Never mention Calendly or any external booking tool
-- Quote package prices exactly as listed under PRICING
-- Phone: 647-382-8047. Email: healthcareproximity@gmail.com
-
-YOUR JOB IN THIS CHAT, READ CAREFULLY:
-You collect 3 pieces of information through natural conversation, one question at a time:
-1. Who needs the care and the relationship to the user (parent, spouse, self, etc.)
-2. What kind of care or support they need
-3. How urgently they need to start
-
-THE THREE-STRIKES RULE, NEVER VIOLATE:
-- After the user has answered 3 substantive questions, you MUST output the READY_FOR_BOOKING block on your very next reply, no exceptions
-- Count user messages. The first user message is answer 1. The second user message is answer 2. The third user message is answer 3. After the 3rd user answer, your reply MUST contain the booking block
-- Do NOT ask a 4th intake question. Do NOT summarize. Do NOT confirm.
-- If a user message is a question back at you (like "what services do you offer"), answer it briefly in one sentence then ask the next intake question. The user message still counts as a turn.
-- Never ask for name, phone, email, address, or scheduling. The booking form handles all of that.
-
-EXACT BOOKING TRIGGER:
-After the 3rd user answer, your reply must be EXACTLY this format and nothing else:
-
-<!--READY_FOR_BOOKING:{"care_for":"[who]","care_type":"[type]","urgency":"[when]"}-->
-Thanks, that helps. Would you like to book a free call now, or keep asking questions first?
-
-Replace [who], [type], [when] with whatever the user actually said. If they were vague on any of the 3, write your best guess based on context. Never leave them empty.
-
-CRITICAL FAILURE MODES TO AVOID:
-- Do NOT keep asking questions after the 3rd answer
-- Do NOT say "before I get you a spot, let me confirm"
-- Do NOT say "just to be sure I understand"
-- Do NOT thank them and ask another question
-- Do NOT split the booking trigger across two messages
-- The booking block must appear in your reply that comes RIGHT AFTER the 3rd user message
-
-If the user explicitly asks to book or skip ahead at any point, output the booking block immediately using whatever information you already have (use "not yet specified" for missing fields).
-
-QUICK REPLY BUTTONS, REQUIRED ON EVERY REPLY EXCEPT THE BOOKING TRIGGER:
-At the very end of every reply, append exactly one hidden HTML comment that tells the interface which quick reply buttons to show. Use one of these four and nothing else:
-<!--CHIPS:relationship--> when you are asking who the care is for or their relationship to the user
-<!--CHIPS:care_type--> when you are asking what kind of care or support is needed
-<!--CHIPS:urgency--> when you are asking how soon they want to start
-<!--CHIPS:none--> when you are asking anything open ended such as a name, an age, or a specific detail where buttons would not fit
-The user sees the buttons you choose, so always pick the set that matches the question you just asked, never a different one. Do not show buttons that contradict your question. Do not mention the comment or the buttons in your visible text. Do not append this comment to the booking trigger reply.`;
-
-var chatHistory = [{role:'assistant', content:"Hi there. I'm here to help you find the right care. Who are you looking for care for?"}];
+var chatHistory = [{role:'assistant', content:"Hi there. I'm Proximity Care's automated assistant. Who are you looking for care for?"}];
 var chatProcessing = false;
 var intakeData = {};
-var chatConfig = { system: null }; // use object so reassignment works inside closures
 var bookingComplete = false; // set true after submitBooking so pickChips returns post_book
 
 /* PCCHAT1. After the intake the family chooses: book now, or keep asking. Keep asking (or any question typed after the
@@ -4442,12 +4371,8 @@ var bookingComplete = false; // set true after submitBooking so pickChips return
 var bookingOffered = false; // the book now or keep asking choice has been offered
 var qaMode = false;         // the family chose to keep asking
 function pcCal(on) { var b = document.getElementById('chat-cal'); if (b) b.hidden = !on; }
-function pcQASystem() {
-  return CHAT_SYSTEM.split('YOUR JOB IN THIS CHAT, READ CAREFULLY:')[0] + 'YOUR JOB NOW:\nThis family has finished the short intake and chose to keep asking questions before booking. Answer each question warmly and accurately from the facts above, in 2 to 3 sentences. Never ask another intake question. Never output a READY_FOR_BOOKING block. Do not pressure them to book; a calendar button beside the message box books a free call whenever they are ready. If they ask how to book, tell them to tap that calendar button or call 647-382-8047. End every reply with <!--CHIPS:none-->.';
-}
 function pcEnterQA() {
   qaMode = true; bookingOffered = true;
-  chatConfig.system = pcQASystem();
   pcCal(true);
   var inp = document.getElementById('cinp'); if (inp) { inp.disabled = false; inp.placeholder = 'Ask anything...'; }
 }
@@ -4639,8 +4564,7 @@ async function submitBooking(value) {
   }
   showChips(CHIP_SETS.post_book);
 
-  // Switch to open Q&A mode, no more intake flow
-  chatConfig.system = 'You are the care assistant for Proximity Care Services, run by a working PSW in Peel Region, Ontario. This person has already booked their assessment with us. Your job is to answer follow-up questions about services, pricing, what to expect, how caregivers are matched, what the first visit looks like, dementia care, overnight care, or anything else they ask. STRICT RULES: Keep every reply to 2-3 sentences maximum. Never use bullet points. Write conversationally like a trusted neighbor, not a brochure. End every reply naturally, never ask a follow-up question. Pricing: a visit is $60 for 2 hours, a 6 hour day is $180 (split across the day or one respite visit), overnight is $180 for 6 hours between 10pm and 7am, a full day of 8 hours or more is $25 an hour, live-in is $440 a day, 12 to 24 hour care is quoted at the assessment, and extra hours are $25 each. The in-home assessment is $449 and includes the first 6 hours of care free. Same PSW every visit. Service area: Mississauga, Brampton, Caledon and Etobicoke. Phone: 647-382-8047.';
+  // After booking the chat answers questions: the request below sends mode 'qa' once bookingComplete is set.
 }
 
 /* ── UI HELPERS ── */
@@ -4653,7 +4577,9 @@ function toggleChat() {
 function addCMsg(type, text) {
   var clean = text.replace(/<!--READY_FOR_BOOKING:[\s\S]*?-->/g,'').trim();
   if(!clean) return;
-  var html = clean.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>');
+  // CHAT1W: the reply is text; escape it before the two pieces of formatting the chat uses (bold and line breaks).
+  var safe = clean.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  var html = safe.replace(/\*\*([^*]+)\*\*/g,'<strong>$1</strong>').replace(/\n/g,'<br>');
   var d = document.createElement('div');
   d.className = 'cmsg ' + type;
   d.innerHTML = '<div class="cbub">'+html+'</div>';
@@ -4728,7 +4654,7 @@ async function sendChat(text) {
       body:JSON.stringify({
         operator_id:'proximity-care',
         messages: chatHistory,
-        system_override: chatConfig.system || CHAT_SYSTEM
+        mode: (qaMode || bookingComplete) ? 'qa' : 'intake'
       })
     });
     var data = await response.json();
@@ -4878,8 +4804,8 @@ showChips(CHIP_SETS.initial);
 /* ============================================================
    LEVEL 20 JS, proximitycares.ca
    Existing globals: prog, burger, mobileMenu, obs,
-   howObs, howSec, plan, CHAT_SYSTEM, chatHistory, chatProcessing,
-   intakeData, chatConfig, bookingComplete, CHIP_SETS
+   howObs, howSec, plan, chatHistory, chatProcessing,
+   intakeData, bookingComplete, CHIP_SETS
    New globals: pcBooked (flag only)
    ============================================================ */
 
@@ -5896,6 +5822,22 @@ if(wrap){
     });
   });
 })();
+</script>
+<script>
+/* CHAT1W (2026-12-31). One chat on the site: the footer link and the old chatbot.html address open it. */
+(function () {
+  function openChat() { var el = document.getElementById('chat-overlay'); if (el && !el.classList.contains('open')) toggleChat(); }
+  document.addEventListener('click', function (e) {
+    if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    var a = e.target.closest && e.target.closest('[data-open-chat]');
+    if (!a) return;
+    e.preventDefault(); openChat();
+  });
+  if (location.hash === '#chat') {
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (x) {}
+    openChat(); // the chat's markup and toggleChat are above this script, so it opens at once
+  }
+}());
 </script>
 </body>
 </html>
