@@ -3312,6 +3312,8 @@ nav.scrolled { background: var(--navy) !important; }
   animation: pcFill 2.4s cubic-bezier(.1,.6,.3,1) forwards; }
 @keyframes pcFill { to { transform: scaleX(.92); } }
 @media (prefers-reduced-motion: reduce) { .is-busy::after { animation: none; transform: scaleX(.92); } }
+/* CHAT2W: the 30 day note under the chat's booking button */
+.chat-keep { margin: 8px 2px 0; font-size: 11.5px; line-height: 1.45; color: rgba(255,255,255,.62); text-align: center; }
 </style>
 </head>
 <body>
@@ -3660,7 +3662,7 @@ nav.scrolled { background: var(--navy) !important; }
   <div id="flow-demo-wrap" style="position:relative;width:100%;max-width:900px;margin:0 auto;border-radius:14px;border:1px solid rgba(90,173,160,.2);box-shadow:0 12px 60px rgba(0,0,0,.6);overflow:hidden;z-index:2;">
 
     <!-- Particle canvas -->
-    <canvas id="bg" style="position:absolute;inset:0;z-index:0;pointer-events:none;width:100%;height:100%;"></canvas>
+    <!-- PC-C3b (2026-12-31): the moving particle background behind the demo is gone, with its script. -->
 
     <!-- Top bar: logo + stage label + live badge -->
     <div class="lp-topbar" style="position:relative;z-index:10;height:38px;background:rgba(7,9,12,.98);border-bottom:1px solid rgba(90,173,160,.15);display:flex;align-items:center;justify-content:space-between;padding:0 20px;">
@@ -4467,6 +4469,7 @@ function buildBookingForm() {
     '<div class="pcb-pick pcb-dark pcb-small" id="bk-pick"><p class="pcb-load" aria-live="polite">Loading the times</p></div>' +
     '<p class="pcb-err" id="bk-err" role="alert"></p>' +
     '<button class="chat-book-btn" id="bk-submit" disabled>Book my call</button>' +
+    '<p class="chat-keep">We keep this chat with your booking for 30 days, so whoever calls you knows what you asked.</p>' +
     '<div class="chat-spots">First 6 hours of care free</div>';
 
   function checkSubmit() {
@@ -4514,8 +4517,7 @@ async function submitBooking(value) {
   btn.textContent = 'Booking...';
 
   var nm = name.split(/\s+/);
-  try {
-    await pcbSend({
+  var lead = {
       operator_id: 'proximity-care',
       lead_type: 'family',
       first_name: nm.shift()||'',
@@ -4526,13 +4528,24 @@ async function submitBooking(value) {
       care_type_interest: intakeData.care_type||'',
       care_needed_for: intakeData.care_for||'',
       urgency: intakeData.urgency||'',
-      source: 'index_widget_calendar'
-    }, value);
+      source: 'index_widget_calendar',
+      // CHAT2W: the chat goes with the booking; the server keeps it 30 days (chat_transcripts, CHAT2).
+      chat_transcript: pcbTranscript()
+  };
+  try {
+    try {
+      await pcbSend(lead, value);
+    } catch (e1) {
+      // The server refuses a request over 100 KB (413) before it can trim the chat: book again without it.
+      if (!/\b413\b/.test(String(e1 && e1.message || '')) || !lead.chat_transcript) throw e1;
+      delete lead.chat_transcript;
+      await pcbSend(lead, value);
+    }
   } catch(e){
     console.error('Webhook error:', e);
     btn.disabled = false;
     btn.textContent = 'Book my call';
-    if (err) err.textContent = 'That did not go through. Try again, or call 647 382 8047.';
+    if (err) err.textContent = pcbFailText(e, 'That did not go through. Try again, or call 647 382 8047.');
     return;
   }
 
@@ -4971,7 +4984,7 @@ async function submitPlanForm() {
       pcbBuilderDone(confirmEl, firstName, null, false, phone, 'We do every first call ourselves. Expect a real conversation, not a sales pitch. Your first 6 hours of care are free.');
     }
   } catch(e) {
-    pcbBuilderRetry(confirmEl, btn);
+    pcbBuilderRetry(confirmEl, btn, e);
   }
 }
 
@@ -5228,9 +5241,9 @@ function pcbIcs(value, phone) {
       done = true;
       step(3);
       g('pcb-done-h').focus();
-    }, function () {
+    }, function (e) {
       btn.disabled = false; btn.textContent = 'Book my call';
-      err.textContent = 'That did not go through. Try again, or call 647 382 8047.';
+      err.textContent = pcbFailText(e, 'That did not go through. Try again, or call 647 382 8047.');
     });
   });
   g('pcb-done').addEventListener('click', close);
@@ -5304,13 +5317,26 @@ function pcbBuilderDone(el, firstName, value, hasEmail, phone, extra) {
 }
 // The lead did not save (the server refused it or the network failed): bring the form back with a reason,
 // instead of telling the family they are all set.
-function pcbBuilderRetry(confirmEl, btn) {
+function pcbBuilderRetry(confirmEl, btn, e) {
   if (confirmEl) { confirmEl.innerHTML = ''; confirmEl.style.display = 'none'; }
   document.querySelectorAll('#plan-inline-form input').forEach(function (el) { el.style.display = 'block'; });
   var fc = document.querySelector('#plan-inline-form div:first-child'); if (fc) fc.style.display = '';
   if (btn) { btn.style.display = ''; btn.disabled = false; btn.textContent = 'Book an assessment'; }
   var er = document.getElementById('pf-error');
-  if (er) { er.textContent = 'That did not go through. Check your phone number and try again, or call 647 382 8047.'; er.classList.add('show'); }
+  if (er) { er.textContent = pcbFailText(e, 'That did not go through. Check your phone number and try again, or call 647 382 8047.'); er.classList.add('show'); }
+}
+// PC-RL1 (2026-12-31). The server's hourly limit per connection (429) is shared with loading the call times,
+// so the message names no cause; trying again cannot work for up to an hour, so it says to call instead.
+function pcbFailText(e, normal) {
+  return /\b429\b/.test(String(e && e.message || e || '')) ? 'Our booking system cannot take this right now. Please call 647 382 8047 and we will book you directly.' : normal;
+}
+// CHAT2W (2026-12-31). The chat sent with a booking: the last 40 turns, each cut to 1000 characters,
+// then the oldest dropped until it is under 60 KB, so the booking stays well under the server's 100 KB limit.
+function pcbTranscript() {
+  var t = chatHistory.slice(-40).map(function (m) { return { role: m.role, content: Array.from(String(m.content || '')).slice(0, 1000).join('') }; });
+  var size = function (x) { try { return new TextEncoder().encode(JSON.stringify(x)).length; } catch (e) { return JSON.stringify(x).length * 3; } };
+  while (t.length && size(t) > 60000) t.shift();
+  return t;
 }
 // END PCBK1 CALL TIMES
 
@@ -5324,32 +5350,7 @@ function pcbBuilderRetry(confirmEl, btn) {
 /* ── LP FLOW DEMO ANIMATION ── */
 (function(){
 
-// Particle canvas
-var bgc=document.getElementById('bg');
-if(!bgc)return;
-var bgx=bgc.getContext('2d');
-function resizeBg(){bgc.width=bgc.offsetWidth||480;bgc.height=bgc.offsetHeight||340;}
-resizeBg();
-window.addEventListener('resize',resizeBg,{passive:true});
-var pts=[];
-for(var i=0;i<30;i++){pts.push({x:Math.random()*(bgc.width||480),y:Math.random()*(bgc.height||340),vx:(Math.random()-.5)*.12,vy:(Math.random()-.5)*.12});}
-(function drawBg(){
-  var W=bgc.width,H=bgc.height;
-  bgx.clearRect(0,0,W,H);
-  pts.forEach(function(p){
-    p.x+=p.vx;p.y+=p.vy;
-    if(p.x<0||p.x>W)p.vx*=-1;
-    if(p.y<0||p.y>H)p.vy*=-1;
-    bgx.beginPath();bgx.arc(p.x,p.y,.7,0,Math.PI*2);
-    bgx.fillStyle='rgba(90,173,160,.15)';bgx.fill();
-  });
-  for(var i=0;i<pts.length;i++)for(var j=i+1;j<pts.length;j++){
-    var d=Math.hypot(pts[i].x-pts[j].x,pts[i].y-pts[j].y);
-    if(d<60){bgx.beginPath();bgx.moveTo(pts[i].x,pts[i].y);bgx.lineTo(pts[j].x,pts[j].y);
-      bgx.strokeStyle='rgba(61,138,122,'+(0.05*(1-d/60)).toFixed(3)+')';bgx.lineWidth=.5;bgx.stroke();}
-  }
-  requestAnimationFrame(drawBg);
-})();
+// PC-C3b (2026-12-31): the particle background is gone with its canvas; the demo itself runs on.
 
 // Helpers
 function show(el){if(el){el.style.opacity='1';el.style.animation='lp-fade-up .4s ease forwards';}}

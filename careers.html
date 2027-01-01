@@ -691,6 +691,7 @@ async function submitApplication(){
   const extras=[document.getElementById('f-msg').value.trim(),document.getElementById('f-vehicle').value?'Vehicle: '+document.getElementById('f-vehicle').value:'',document.getElementById('f-languages').value.trim()?'Languages: '+document.getElementById('f-languages').value.trim():'',document.getElementById('f-transfers').value?'Transfers: '+document.getElementById('f-transfers').value:''].filter(Boolean).join(' | ');
   try{
     const res=await fetch(API+'/psw/apply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({operator_id:'proximity-care',first_name:document.getElementById('f-first').value.trim(),last_name:document.getElementById('f-last').value.trim(),phone:document.getElementById('f-phone').value.trim(),email:document.getElementById('f-email').value.trim(),city:document.getElementById('f-city').value.trim(),years_experience:document.getElementById('f-exp').value,availability:avail,certifications:[...certs,...careTypes],how_heard:document.getElementById('f-heard').value,message:extras})});
+    if(res.status===429)throw new Error('429');
     const data=await res.json();
     if(!res.ok||!data.success)throw new Error(data.error||'Failed');
     document.getElementById('appForm').style.display='none';
@@ -699,7 +700,8 @@ async function submitApplication(){
     const apply=document.getElementById('apply');
     if(apply)window.scrollTo({top:apply.offsetTop-80,behavior:'smooth'});
   }catch(e){
-    if(sendErr)sendErr.textContent='That did not go through. Try again, or call 647 382 8047.';
+    // ER1 follow up (2026-12-31): the server allows 5 applications an hour per connection; past that, trying again cannot work.
+    if(sendErr)sendErr.textContent=(e&&e.message==='429')?'Too many applications were sent from this connection in the last hour. Please try again in an hour, or call 647 382 8047.':'That did not go through. Try again, or call 647 382 8047.';
     btn.disabled=false; btn.textContent='Submit application';
   }
 }
